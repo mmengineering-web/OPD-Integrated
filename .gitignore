@@ -54,3 +54,33 @@ __pycache__/
 live-smoke/
 out-test/
 *.log
+
+# --- added in the 15 Dec 2026 cleanup ---
+# env files, all variants (only the example file may be committed)
+.env
+.env.*
+!.env.example
+# Vercel/Supabase local state
+.vercel
+supabase/.temp/
+supabase/.branches/
+# mining model and design files go to the shared OneDrive folder, never to git
+*.mdl
+*.str
+*.dm
+*.dxf
+*.dwg
+*.00t
+*.bm
+*.lfp
+*.csv
+*.xls
+*.pdf
+!public/etl/**
+# one-off exports and expected-result dumps with real site numbers
+expected_*.json
+# editor and OS files
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
