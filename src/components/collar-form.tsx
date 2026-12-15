@@ -86,7 +86,7 @@ export function CollarForm({ info, tick }: { info: Info; tick?: string }) {
     setErrors(v.errors); setWarns(v.warns);
     if (v.errors.length) return;
     if (v.warns.length && !force) return;
-    const want = `collar/${r.hole_id}.jpg`;
+    const want = `collar/${r.hole_id}_${r.id.slice(0, 8)}.jpg`;   // id keeps a second phone from overwriting
     if (ph.blob) { r.photo_path = want; await D.db.photos.put({ id: r.id, blob: ph.blob, uploaded: false }); }
     else if (r.photo_path && r.photo_path !== want) {
       const p = await D.db.photos.get(r.id);
@@ -161,7 +161,7 @@ export function CollarForm({ info, tick }: { info: Info; tick?: string }) {
             <Field label="Azimuth (°)">{numIn("azimuth_deg", { min: 0, max: 360, placeholder: "0" })}</Field>
           </div>
           <p className="-mt-2 text-xs text-muted-foreground">{L("Empty = vertical hole (dip -90, azimuth 0).", "Kosong = lubang vertikal (dip -90, azimuth 0).")}</p>
-          <PhotoField label={L("Collar photo", "Foto collar")} ph={ph} rec={rec} name={hid ? L(`Automatic file name: ${hid}.jpg`, `Nama file otomatis: ${hid}.jpg`) : L("Automatic file name: same as Hole ID (fill in Hole ID first).", "Nama file otomatis: sama dengan Hole ID (isi Hole ID dulu).")} />
+          <PhotoField label={L("Collar photo", "Foto collar")} ph={ph} rec={rec} name={hid ? L(`Automatic file name: ${hid}_<ID>.jpg`, `Nama file otomatis: ${hid}_<ID>.jpg`) : L("Automatic file name: same as Hole ID (fill in Hole ID first).", "Nama file otomatis: sama dengan Hole ID (isi Hole ID dulu).")} />
           <Field label={L("Remarks", "Catatan")}><Textarea name="remarks" rows={2} value={f.remarks} onChange={e => set("remarks", e.target.value)} /></Field>
           <Msgs errors={errors} warns={warns} />
           <FormActions isEdit={isEdit} onCancel={reset} onDelete={remove} warnMode={!!warns.length && !errors.length} onForce={() => save(true)} />
