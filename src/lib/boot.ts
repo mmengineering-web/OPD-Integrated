@@ -27,7 +27,7 @@ export type Info = {
   site: string; email: string | null; name: string; role: string; role_label: string;
   can_write: boolean; can_admin: boolean; can_super: boolean; guest?: boolean; forms?: string[] | null;
 };
-export type SyncStatus = { failed?: { id: string; title: string; duplicate: boolean; detail: string }[]; pending: number; online: boolean; syncing: boolean; error: string | null; last: string | null };
+export type SyncStatus = { failed?: { id: string; tbl: string; title: string; duplicate: boolean; detail: string }[]; pending: number; online: boolean; syncing: boolean; error: string | null; last: string | null };
 
 export const canForm = (i: Info | null, f: string) => !!i?.can_write && (!i.forms || i.forms.includes(f));
 

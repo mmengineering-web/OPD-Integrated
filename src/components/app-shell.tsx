@@ -18,6 +18,7 @@ import { CollarForm } from "./collar-form";
 import { HoursForm } from "./hours-form";
 import { SampleForm } from "./sample-form";
 import { ConfirmProvider } from "./confirm";
+import { ConflictCompare } from "./conflict-compare";
 import { ReportView } from "./report-view";
 import { DataRecords } from "./data-records";
 import { ImportView } from "./import-view";
@@ -111,6 +112,7 @@ function Main({ info, sites, onSwitch, onPortalLogout, onLogout }: { info: Info;
   const tabs = useMemo(() => tabsFor(info), [info]);
   const [tab, setTab] = useState(tabs[0]?.key ?? "report");
   const [pal, setPal] = useState(false);
+  const [compareId, setCompareId] = useState<string | null>(null);
   const [st, setSt] = useState<SyncStatus>({ pending: 0, online: true, syncing: false, error: null, last: null });
   const { theme, toggle: toggleTheme } = useTheme();
   const chipKey = `${st.online}-${st.syncing}-${st.pending}-${!!st.error}`;
@@ -214,12 +216,13 @@ function Main({ info, sites, onSwitch, onPortalLogout, onLogout }: { info: Info;
             <div className="font-medium text-danger">{st.failed.length} data belum terkirim ke server</div>
             <ul className="mt-1 space-y-1">
               {st.failed.slice(0, 5).map(f => (
-                <li key={f.id}><span className="font-medium">{f.duplicate ? "Data ganda" : "Ditolak"}: {f.title}.</span> {f.detail}</li>
+                <li key={f.id}><span className="font-medium">{f.duplicate ? "Data ganda" : "Ditolak"}: {f.title}.</span> {f.detail}{f.duplicate && f.tbl === "progress" && info.can_write && <button type="button" className="ml-2 font-medium underline" onClick={() => setCompareId(f.id)}>Bandingkan</button>}</li>
               ))}
             </ul>
-            <div className="mt-1 text-muted-foreground">Data ganda bisa terjadi bila HP lain sudah mengirim data yang sama. Buka datanya, lalu perbaiki atau hapus.</div>
+            <div className="mt-1 text-muted-foreground">Data ganda bisa terjadi bila HP lain sudah mengirim data yang sama. Tekan Bandingkan, atau buka datanya lalu perbaiki atau hapus.</div>
           </div>
         )}
+        <ConflictCompare id={compareId} onClose={() => setCompareId(null)} />
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }} data-tab={tab} id="view">
             {tab === "progress" ? <ProgressForm info={info} tick={`${st.last}-${st.pending}`} />

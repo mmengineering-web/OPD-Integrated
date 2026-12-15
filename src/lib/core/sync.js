@@ -72,7 +72,7 @@ async function describeFailed(it) {
   const r = (await D.db[it.tbl].get(it.rec_id)) || {};
   const what = [r.sample_no || r.hole_id || r.rig_id, r.from_m != null ? `${r.from_m}–${r.to_m} m` : r.from_time ? `${r.from_time}–${r.to_time}` : ''].filter(Boolean).join(' ');
   const detail = /duplicate key/i.test(it.err) ? 'ID atau nomor ini sudah ada di server.' : it.err;
-  return { id: it.rec_id, title: `${FORM_LABEL[it.tbl] || it.tbl} ${what}`.trim(), duplicate: isDuplicate(it.err), detail };
+  return { id: it.rec_id, tbl: it.tbl, title: `${FORM_LABEL[it.tbl] || it.tbl} ${what}`.trim(), duplicate: isDuplicate(it.err), detail };
 }
 async function emit() {
   let pending = 0, failed = [];
