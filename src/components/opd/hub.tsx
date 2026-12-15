@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 export type HubCard = {
   icon: React.ComponentType<{ className?: string }>; title: string; desc: string;
   href?: string;                 // missing = not built yet (shown as Planned, not clickable)
+  external?: boolean;            // opens in a new tab (outside OPD)
   needs?: boolean;               // opening it asks for sign-in and an account
   badge?: string;
 };
@@ -64,7 +65,7 @@ export function HubLanding({ active, tag, title, accent, lead, inside, cards, no
                 </>
               );
               return c.href
-                ? <a key={c.title} href={c.href} className={cn("lift group flex flex-col gap-1.5 rounded-xl border bg-card p-5 shadow-sm hover:border-[var(--info-border)]", span)} data-card={c.title}>{body}</a>
+                ? <a key={c.title} href={c.href} {...(c.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className={cn("lift group flex flex-col gap-1.5 rounded-xl border bg-card p-5 shadow-sm hover:border-[var(--info-border)]", span)} data-card={c.title}>{body}</a>
                 : <div key={c.title} className={cn("flex flex-col gap-1.5 rounded-xl border border-dashed bg-muted/40 p-5", span)} aria-disabled data-card={c.title}>{body}</div>;
             })}
           </div>

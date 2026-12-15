@@ -1,5 +1,5 @@
 "use client";
-import { Box, ShieldCheck, BookOpen, Calculator, ClipboardList, FileSpreadsheet, FileText, Layers, LayoutDashboard, Map, Smartphone, Truck, TrendingUp, Database } from "lucide-react";
+import { Box, ShieldCheck, BookOpen, Calculator, ClipboardList, FileSpreadsheet, FileText, Layers, LayoutDashboard, Map, Smartphone, FolderOpen, Truck, TrendingUp, Database } from "lucide-react";
 import { GatedPage, HubLanding } from "@/components/opd/hub";
 
 export const ProductionHub = () => (
@@ -25,6 +25,8 @@ export const ExplorationHub = () => (
       { icon: Map, title: "Maps", desc: "Collars and project layers on one map.", href: "/exploration/maps/", needs: true },
       { icon: Box, title: "3D Hole", desc: "Drillholes and assay intervals in 3D.", href: "/exploration/3d-hole/", needs: true },
       { icon: Database, title: "Requests", desc: "Ask for a dataset, a map or supporting files.", href: "/exploration/request-data/", needs: true },
+      // Link comes from a build setting, not from the repo (the repo is public). Not set = shown as Planned.
+      { icon: FolderOpen, title: "Exploration Data Folder", desc: "Upload model and design files (.mdl, .str and others) to the shared OneDrive folder. Opens OneDrive in a new tab.", href: process.env.NEXT_PUBLIC_EXPLO_FOLDER_URL || undefined, external: true, badge: "OneDrive" },
     ]} />
 );
 
