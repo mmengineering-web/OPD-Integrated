@@ -1,5 +1,5 @@
 "use client";
-import { Box, ShieldCheck, BookOpen, Calculator, ClipboardList, FileSpreadsheet, FileText, Layers, LayoutDashboard, Map, Smartphone, Truck, TrendingUp, Database } from "lucide-react";
+import { Box, ShieldCheck, BookOpen, Calculator, ClipboardList, FileSpreadsheet, FileText, Layers, LayoutDashboard, Map, Smartphone, FolderOpen, Truck, TrendingUp, Database } from "lucide-react";
 import { GatedPage, HubLanding } from "@/components/opd/hub";
 
 export const ProductionHub = () => (
@@ -25,6 +25,7 @@ export const ExplorationHub = () => (
       { icon: Map, title: "Maps", desc: "Collars and project layers on one map.", href: "/exploration/maps/", needs: true },
       { icon: Box, title: "3D Hole", desc: "Drillholes and assay intervals in 3D.", href: "/exploration/3d-hole/", needs: true },
       { icon: Database, title: "Requests", desc: "Ask for a dataset, a map or supporting files.", href: "/exploration/request-data/", needs: true },
+      { icon: FolderOpen, title: "Exploration Data Folder", desc: "Upload model and design files (.mdl, .str and others) to the shared OneDrive folder. Opens OneDrive in a new tab.", href: "/exploration/data-folder/", needs: true },
     ]} />
 );
 
@@ -59,6 +60,14 @@ const D = { label: "Documents", href: "/documents/" };
 export { ProductionInputs } from "@/components/opd/upload-view";
 export const ProductionGuidelines = () => <GatedPage active="production" parent={P} need="production" title="Guides" lead="How to read the dashboard and fill each form." will={["Dashboard guide, page by page", "Data input guide per form", "Definitions of each measure"]} />;
 export const ExplorationRequest = () => <GatedPage active="explo" parent={E} need="exploration" title="Requests" lead="Ask for a dataset, a map or supporting files." will={["A request form with the dataset, site and purpose", "Status of your earlier requests", "Approval by the site admin"]} />;
+// The OneDrive link comes from a build setting, not from the repo (the repo is public). The page is behind sign-in.
+const EXPLO_FOLDER_URL = process.env.NEXT_PUBLIC_EXPLO_FOLDER_URL || "";
+export const ExplorationDataFolder = () => <GatedPage active="explo" parent={E} need="exploration" tag="Shared folder" title="Exploration Data Folder"
+  lead="Upload model and design files (.mdl, .str and others) to the shared OneDrive folder."
+  will={EXPLO_FOLDER_URL
+    ? ["Opens the shared OneDrive folder in a new tab", "Upload large files there, not in OPD", "Use the subfolder for your site once subfolders exist"]
+    : ["The folder link is not set up yet. Ask the database team."]}
+  action={EXPLO_FOLDER_URL ? { label: "Open Exploration_Data in OneDrive", href: EXPLO_FOLDER_URL, external: true } : undefined} />;
 export const DocumentsReports = () => <GatedPage active="documents" parent={D} need="any" title="Reports" lead="Monthly, quarterly and annual reports." will={["Reports by site and period", "Search by title", "Download for the sites you can access"]} />;
 export const DocumentsSops = () => <GatedPage active="documents" parent={D} need="any" title="SOPs" lead="Procedures for field work, safety and data." will={["One current version of each procedure", "Version history", "Download for offline reading"]} />;
 export const DocumentsTemplates = () => <GatedPage active="documents" parent={D} need="any" title="Templates" lead="Templates for data entry and reporting." will={["Excel import templates for Exploration", "Daily report formats", "Checklists"]} />;

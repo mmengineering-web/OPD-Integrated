@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 export type HubCard = {
   icon: React.ComponentType<{ className?: string }>; title: string; desc: string;
   href?: string;                 // missing = not built yet (shown as Planned, not clickable)
+  external?: boolean;            // opens in a new tab (outside OPD)
   needs?: boolean;               // opening it asks for sign-in and an account
   badge?: string;
 };
@@ -64,7 +65,7 @@ export function HubLanding({ active, tag, title, accent, lead, inside, cards, no
                 </>
               );
               return c.href
-                ? <a key={c.title} href={c.href} className={cn("lift group flex flex-col gap-1.5 rounded-xl border bg-card p-5 shadow-sm hover:border-[var(--info-border)]", span)} data-card={c.title}>{body}</a>
+                ? <a key={c.title} href={c.href} {...(c.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className={cn("lift group flex flex-col gap-1.5 rounded-xl border bg-card p-5 shadow-sm hover:border-[var(--info-border)]", span)} data-card={c.title}>{body}</a>
                 : <div key={c.title} className={cn("flex flex-col gap-1.5 rounded-xl border border-dashed bg-muted/40 p-5", span)} aria-disabled data-card={c.title}>{body}</div>;
             })}
           </div>
@@ -97,7 +98,7 @@ function AccessRows({ access, need }: { access: Access; need: Need }) {
  * "You don't have access to this page"; otherwise it shows the person's access and what the page will contain.
  */
 export function GatedPage({ active, parent, title, lead, need, tag = "Planned", will, action }:
-  { active: NavKey; parent: { label: string; href: string }; title: string; lead: string; need: Need; tag?: string; will: string[]; action?: { label: string; href: string } }) {
+  { active: NavKey; parent: { label: string; href: string }; title: string; lead: string; need: Need; tag?: string; will: string[]; action?: { label: string; href: string; external?: boolean } }) {
   const sec = SECTIONS.find(x => x.key === active)!;
   const Icon = sec.items.find(i => i.label === title)?.icon ?? sec.icon;
   return (
@@ -122,7 +123,7 @@ export function GatedPage({ active, parent, title, lead, need, tag = "Planned", 
             <ol className="flex flex-col gap-2.5">{will.map((w, i) => (
               <li key={w} className="flex gap-3 text-sm"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent font-mono text-xs text-brand">{i + 1}</span><span className="pt-0.5 text-muted-foreground">{w}</span></li>
             ))}</ol>
-            {action && <a href={action.href} className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-link">{action.label}<ArrowRight className="size-4" aria-hidden /></a>}
+            {action && <a href={action.href} {...(action.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-link">{action.label}<ArrowRight className="size-4" aria-hidden /></a>}
           </Card>
         </div>
       </>
