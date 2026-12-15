@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { L } from "@/lib/core/lang.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { Camera, Compass, Image as ImageIcon } from "lucide-react";
@@ -133,7 +134,7 @@ export function ProgressForm({ info, tick }: { info: Info; tick?: string }) {
         if (!blob) throw new Error("x");
         if (photoUrl) URL.revokeObjectURL(photoUrl);
         setPhoto(blob); setPhotoUrl(URL.createObjectURL(blob));
-      } catch { toast("Gagal memproses foto", "err"); }
+      } catch { toast(L("Could not process the photo", "Gagal memproses foto"), "err"); }
     });
   }
 
@@ -150,7 +151,7 @@ export function ProgressForm({ info, tick }: { info: Info; tick?: string }) {
     const v = V.validateProgress(r, { collar, siblings });
     setErrors(v.errors); setWarns(v.warns);
     if (v.errors.length) return;
-    if (v.warns.length && !force) return;            // second tap on "Tetap simpan" confirms
+    if (v.warns.length && !force) return;            // second tap on L("Save anyway", "Tetap simpan") confirms
     const nm = photoName;
     if (photo) { r.photo_path = `core/${nm}.jpg`; await D.db.photos.put({ id: r.id, blob: photo, uploaded: false }); }
     else if (r.photo_path && r.photo_path !== `core/${nm}.jpg`) {
@@ -167,11 +168,11 @@ export function ProgressForm({ info, tick }: { info: Info; tick?: string }) {
       const code = want && cfg.codes("collar_status").find((x: any) => cls(x.code) === want)?.code;
       if (code && cl.status !== code) {
         await D.saveRecord("collars", { ...cl, status: code, total_depth_m: want === "eoh" ? r.to_m : cl.total_depth_m });
-        if (cl.asbuilt_lat == null) note = ` Status collar jadi ${cfg.labelOf("collar_status", code)}; lengkapi koordinat as-built di tab Collar.`;
+        if (cl.asbuilt_lat == null) note = L(` Collar status is now ${cfg.labelOf("collar_status", code)}; add as-built coordinates in the Collar tab.`, ` Status collar jadi ${cfg.labelOf("collar_status", code)}; lengkapi koordinat as-built di tab Collar.`);
       } else if (want === "eoh" && code && Number(cl.total_depth_m) !== Number(r.to_m)) await D.saveRecord("collars", { ...cl, total_depth_m: r.to_m });
     }
     if (r.rig_id) localStorage.setItem("exp_last_rig", r.rig_id);
-    toast("Tersimpan di perangkat" + note);
+    toast(L("Saved on this device", "Tersimpan di perangkat") + note);
     S.syncSoon();
     setRec(null); setPhoto(null); setPhotoUrl(null); setErrors([]); setWarns([]); setAutoFrom(false); lastHole.current = "";
     const { shift } = await load();
@@ -182,12 +183,12 @@ export function ProgressForm({ info, tick }: { info: Info; tick?: string }) {
     if (!rec) return;
     const { D, S } = await core();
     await D.saveRecord("progress", { ...build(), is_deleted: true });
-    toast("Dihapus"); S.syncSoon(); cancel(); load();
+    toast(L("Deleted", "Dihapus")); S.syncSoon(); cancel(); load();
   }
   function cancel() { setRec(null); setPhoto(null); setPhotoUrl(null); setErrors([]); setWarns([]); lastHole.current = ""; load().then(({ shift }) => setF(blank(shift, localStorage.getItem("exp_last_rig") || ""))); }
   function edit(r: Rec) { setRec(r); setF(toForm(r)); lastHole.current = r.hole_id; setAutoFrom(false); window.scrollTo({ top: 0, behavior: "smooth" }); }
 
-  if (!ready) return <div className="text-sm text-muted-foreground" aria-busy>Memuat…</div>;
+  if (!ready) return <div className="text-sm text-muted-foreground" aria-busy>{L("Loading…", "Memuat…")}</div>;
 
   const left = planned - Math.max(prevDepth, to ?? 0);
   const rows = [...data.prog].sort((a, b) => (b.work_date || "").localeCompare(a.work_date || "") || (b.updated_at || "").localeCompare(a.updated_at || "")).slice(0, 25);
@@ -199,15 +200,15 @@ export function ProgressForm({ info, tick }: { info: Info; tick?: string }) {
         <Card>
           <CardTitle>{isEdit ? "Edit" : "Input"} drilling progress</CardTitle>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Tanggal"><Input name="work_date" type="date" required value={f.work_date} onChange={e => set("work_date", e.target.value)} /></Field>
+            <Field label={L("Date", "Tanggal")}><Input name="work_date" type="date" required value={f.work_date} onChange={e => set("work_date", e.target.value)} /></Field>
             <Field label="Shift"><Select name="shift" value={f.shift} onChange={e => set("shift", e.target.value)}>{data.shifts.map((s: any) => <option key={s.code} value={s.code}>{s.label}</option>)}</Select></Field>
           </div>
           <Field label="Rig">
             {data.rigs.length ? (
-              <Select name="rig_id" required value={f.rig_id} onChange={e => set("rig_id", e.target.value)}><option value="">Pilih</option>{data.rigs.map((r: any) => <option key={r.rig_id} value={r.rig_id}>{r.rig_name || r.rig_id}</option>)}</Select>
+              <Select name="rig_id" required value={f.rig_id} onChange={e => set("rig_id", e.target.value)}><option value="">{L("Select", "Pilih")}</option>{data.rigs.map((r: any) => <option key={r.rig_id} value={r.rig_id}>{r.rig_name || r.rig_id}</option>)}</Select>
             ) : (
-              <><Input name="rig_id" required autoCapitalize="characters" placeholder="mis. RIG-01" value={f.rig_id} onChange={e => set("rig_id", e.target.value)} />
-                <span className="text-xs font-normal text-muted-foreground">Daftar rig belum tersedia di HP ini (belum pernah login). Ketik ID rig.</span></>
+              <><Input name="rig_id" required autoCapitalize="characters" placeholder={L("e.g. RIG-01", "mis. RIG-01")} value={f.rig_id} onChange={e => set("rig_id", e.target.value)} />
+                <span className="text-xs font-normal text-muted-foreground">{L("The rig list is not on this phone yet (never signed in). Type the rig ID.", "Daftar rig belum tersedia di HP ini (belum pernah login). Ketik ID rig.")}</span></>
             )}
           </Field>
           <Field label="Hole ID">
@@ -218,33 +219,33 @@ export function ProgressForm({ info, tick }: { info: Info; tick?: string }) {
 
           {planned > 0 && hid && (
             <div id="depth" className="-mt-1">
-              <div className="relative h-[.7rem] overflow-hidden rounded-full border bg-primary" role="img" aria-label="Kedalaman terbor terhadap rencana">
+              <div className="relative h-[.7rem] overflow-hidden rounded-full border bg-primary" role="img" aria-label={L("Drilled depth against plan", "Kedalaman terbor terhadap rencana")}>
                 <motion.i className="absolute inset-y-0 right-0 bg-muted" initial={false} animate={{ left: `${Math.min(100, Math.max(0, (Math.max(prevDepth, to ?? 0) / planned) * 100))}%` }} transition={{ type: "spring", stiffness: 160, damping: 22 }} />
                 {to != null && to > (from ?? prevDepth) && (
                   <motion.i className="absolute -inset-y-px min-w-[.35rem] rounded-full border-2 border-foreground bg-[color-mix(in_srgb,var(--background)_35%,transparent)]" initial={false}
                     animate={{ left: `${Math.min(100, ((from ?? prevDepth) / planned) * 100)}%`, width: `${Math.max(1.2, Math.min(100, (to / planned) * 100) - Math.min(100, ((from ?? prevDepth) / planned) * 100))}%` }} transition={{ type: "spring", stiffness: 200, damping: 24 }} />
                 )}
               </div>
-              <div className="mt-1.5 flex justify-between text-xs tabular-nums text-muted-foreground" id="depth-l"><span id="depth-a">Terbor <b className="font-semibold text-foreground">{fm(Math.max(prevDepth, to ?? 0))}</b> dari {fm(planned)} m</span><span id="depth-b">{left >= 0 ? `Sisa ${fm(left)} m` : `Lewat rencana ${fm(-left)} m`}</span></div>
+              <div className="mt-1.5 flex justify-between text-xs tabular-nums text-muted-foreground" id="depth-l"><span id="depth-a">{L("Drilled", "Terbor")} <b className="font-semibold text-foreground">{fm(Math.max(prevDepth, to ?? 0))}</b> {L("of", "dari")} {fm(planned)} m</span><span id="depth-b">{left >= 0 ? L(`${fm(left)} m left`, `Sisa ${fm(left)} m`) : L(`${fm(-left)} m over plan`, `Lewat rencana ${fm(-left)} m`)}</span></div>
             </div>
           )}
 
-          <label className="flex items-center gap-3 text-sm"><input type="checkbox" name="eoh" className="size-5 accent-[var(--primary)]" checked={f.eoh} onChange={e => set("eoh", e.target.checked)} />End of hole (EOH): lubang selesai</label>
+          <label className="flex items-center gap-3 text-sm"><input type="checkbox" name="eoh" className="size-5 accent-[var(--primary)]" checked={f.eoh} onChange={e => set("eoh", e.target.checked)} />{L("End of hole (EOH): hole complete", "End of hole (EOH): lubang selesai")}</label>
 
           <div className="grid grid-cols-3 gap-3">
-            <Field label="Dari (m)">
+            <Field label={L("From (m)", "Dari (m)")}>
               <motion.div key={f.from_m + String(autoFrom)} initial={autoFrom ? { backgroundColor: "color-mix(in srgb, var(--primary) 18%, transparent)" } : false} animate={{ backgroundColor: "rgba(0,0,0,0)" }} transition={{ duration: 0.9 }} className="rounded-md">
                 <Input name="from_m" type="number" step="0.01" inputMode="decimal" required value={f.from_m} onChange={e => { setAutoFrom(false); set("from_m", e.target.value); }} />
               </motion.div>
-              {autoFrom && <span className="flex items-center gap-1.5 text-xs font-normal text-brand" id="from-hint"><Compass className="size-3.5" />Lanjut dari kedalaman terakhir</span>}
+              {autoFrom && <span className="flex items-center gap-1.5 text-xs font-normal text-brand" id="from-hint"><Compass className="size-3.5" />{L("Continues from last depth", "Lanjut dari kedalaman terakhir")}</span>}
             </Field>
-            <Field label="Sampai (m)"><Input name="to_m" type="number" step="0.01" inputMode="decimal" required value={f.to_m} onChange={e => set("to_m", e.target.value)} /></Field>
-            <Field label="Meter"><Input name="meters" readOnly value={meters != null ? meters.toFixed(2) : ""} /></Field>
+            <Field label={L("To (m)", "Sampai (m)")}><Input name="to_m" type="number" step="0.01" inputMode="decimal" required value={f.to_m} onChange={e => set("to_m", e.target.value)} /></Field>
+            <Field label={L("Metres", "Meter")}><Input name="meters" readOnly value={meters != null ? meters.toFixed(2) : ""} /></Field>
           </div>
           <div className="grid grid-cols-3 gap-3">
-            <Field label="Rencana (m)"><Input name="plan_m" readOnly placeholder="dari collar" value={collar?.planned_depth_m ?? ""} /></Field>
-            <Field label="Capaian (m)"><Input name="ach_m" readOnly value={hid ? deepest.toFixed(2) : ""} /></Field>
-            <Field label="Capaian (%)"><Input name="ach_pct" readOnly value={collar?.planned_depth_m > 0 && hid ? ((deepest / collar.planned_depth_m) * 100).toFixed(1) : ""} /></Field>
+            <Field label={L("Plan (m)", "Rencana (m)")}><Input name="plan_m" readOnly placeholder={L("from collar", "dari collar")} value={collar?.planned_depth_m ?? ""} /></Field>
+            <Field label={L("Achieved (m)", "Capaian (m)")}><Input name="ach_m" readOnly value={hid ? deepest.toFixed(2) : ""} /></Field>
+            <Field label={L("Achieved (%)", "Capaian (%)")}><Input name="ach_pct" readOnly value={collar?.planned_depth_m > 0 && hid ? ((deepest / collar.planned_depth_m) * 100).toFixed(1) : ""} /></Field>
           </div>
           <Field label="Layer"><Select name="layer" value={f.layer} onChange={e => set("layer", e.target.value)}><option value="">-</option>{data.layers.map((l: any) => <option key={l.code} value={l.code}>{l.label}</option>)}</Select></Field>
 
@@ -258,38 +259,38 @@ export function ProgressForm({ info, tick }: { info: Info; tick?: string }) {
           </Dyn>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Downtime (jam)"><Input name="downtime_hours" type="number" step="0.25" min="0" max={data.maxDt} inputMode="decimal" value={f.downtime_hours} onChange={e => set("downtime_hours", e.target.value)} /></Field>
-            <Field label="Alasan downtime">
+            <Field label={L("Downtime (h)", "Downtime (jam)")}><Input name="downtime_hours" type="number" step="0.25" min="0" max={data.maxDt} inputMode="decimal" value={f.downtime_hours} onChange={e => set("downtime_hours", e.target.value)} /></Field>
+            <Field label={L("Downtime reason", "Alasan downtime")}>
               <Select name="downtime_reason" required={rules.reasonReq} aria-required={rules.reasonReq} value={f.downtime_reason} onChange={e => set("downtime_reason", e.target.value)}><option value="">-</option>{data.reasons.map((l: any) => <option key={l.code} value={l.code}>{l.label}</option>)}</Select>
             </Field>
           </div>
 
-          <div className="flex flex-col gap-2"><span className="text-sm font-medium">Foto core</span>
+          <div className="flex flex-col gap-2"><span className="text-sm font-medium">{L("Core photo", "Foto core")}</span>
             <div className="grid grid-cols-2 gap-3">
-              <label className="inline-flex h-[var(--control-h)] cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-card text-sm font-medium shadow-xs transition-colors hover:bg-accent"><Camera className="size-4" />Ambil foto (kamera)<input id="photo-cam" type="file" accept="image/*" capture="environment" hidden onChange={e => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} /></label>
-              <label className="inline-flex h-[var(--control-h)] cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-card text-sm font-medium shadow-xs transition-colors hover:bg-accent"><ImageIcon className="size-4" />Pilih dari galeri / file<input id="photo" type="file" accept="image/*" hidden onChange={e => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} /></label>
+              <label className="inline-flex h-[var(--control-h)] cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-card text-sm font-medium shadow-xs transition-colors hover:bg-accent"><Camera className="size-4" />{L("Take photo (camera)", "Ambil foto (kamera)")}<input id="photo-cam" type="file" accept="image/*" capture="environment" hidden onChange={e => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} /></label>
+              <label className="inline-flex h-[var(--control-h)] cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-card text-sm font-medium shadow-xs transition-colors hover:bg-accent"><ImageIcon className="size-4" />{L("Choose from gallery / file", "Pilih dari galeri / file")}<input id="photo" type="file" accept="image/*" hidden onChange={e => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} /></label>
             </div>
-            <div className="text-xs text-muted-foreground" id="pname">{photoName ? `Nama file otomatis: ${photoName}.jpg` : "Nama file otomatis: isi Hole ID, Dari dan Sampai dulu (HoleID_dari_sampai)."}</div>
-            {photoUrl && <motion.img initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} src={photoUrl} alt="Pratinjau foto core" className="max-h-48 w-fit rounded-lg border object-cover" />}
+            <div className="text-xs text-muted-foreground" id="pname">{photoName ? L(`Automatic file name: ${photoName}.jpg`, `Nama file otomatis: ${photoName}.jpg`) : L("Automatic file name: fill in Hole ID, From and To first (HoleID_from_to).", "Nama file otomatis: isi Hole ID, Dari dan Sampai dulu (HoleID_dari_sampai).")}</div>
+            {photoUrl && <motion.img initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} src={photoUrl} alt={L("Core photo preview", "Pratinjau foto core")} className="max-h-48 w-fit rounded-lg border object-cover" />}
             {!photoUrl && rec?.photo_path && <div className="text-xs text-muted-foreground">Foto tersimpan: {rec.photo_path.split("/").pop()}</div>}
           </div>
 
-          <Field label="Catatan"><Textarea name="remarks" rows={2} value={f.remarks} onChange={e => set("remarks", e.target.value)} /></Field>
+          <Field label={L("Remarks", "Catatan")}><Textarea name="remarks" rows={2} value={f.remarks} onChange={e => set("remarks", e.target.value)} /></Field>
 
           <div id="msgs" className="flex flex-col gap-2" aria-live="polite">
             {errors.map(m => <div key={m} className="rounded-md border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-sm text-danger">{m}</div>)}
             {warns.map(m => <div key={m} className="rounded-md border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-sm text-warning">{m}</div>)}
           </div>
           <div className="flex flex-wrap gap-3">
-            {warns.length && !errors.length ? <Button type="button" size="lg" className="flex-1" onClick={() => save(true)} id="b-force">Tetap simpan</Button> : <Button type="submit" size="lg" className="flex-1" id="b-save">Simpan</Button>}
-            {isEdit && <><Button type="button" variant="outline" size="lg" onClick={cancel}>Batal</Button><Button type="button" variant="destructive" size="lg" onClick={remove}>Hapus</Button></>}
+            {warns.length && !errors.length ? <Button type="button" size="lg" className="flex-1" onClick={() => save(true)} id="b-force">{L("Save anyway", "Tetap simpan")}</Button> : <Button type="submit" size="lg" className="flex-1" id="b-save">{L("Save", "Simpan")}</Button>}
+            {isEdit && <><Button type="button" variant="outline" size="lg" onClick={cancel}>{L("Cancel", "Batal")}</Button><Button type="button" variant="destructive" size="lg" onClick={remove}>{L("Delete", "Hapus")}</Button></>}
           </div>
         </Card>
       </form>
 
       <Card style={{ ["--i" as string]: 1 }} id="prec">
-        <CardTitle>Data Drilling Progress</CardTitle>
-        {rows.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada data.</p> : (
+        <CardTitle>{L("Drilling Progress records", "Data Drilling Progress")}</CardTitle>
+        {rows.length === 0 ? <p className="text-sm text-muted-foreground">{L("No data yet.", "Belum ada data.")}</p> : (
           <ul className="flex flex-col divide-y">
             {rows.map(r => (
               <li key={r.id}><button type="button" onClick={() => edit(r)} className="flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left text-sm transition-colors hover:bg-accent/60">

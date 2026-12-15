@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // The offline core (Dexie, outbox sync, validators, config) is shared plain JS from the v2.0 app.
 // It touches browser APIs, so it is loaded lazily on the client only.
+import { L } from "@/lib/core/lang.js";
 export type Core = { S: any; D: any; cfg: any; V: any; R: any; conf: any; brand: any; defs: any };
 let p: Promise<Core> | null = null;
 
@@ -35,11 +36,11 @@ export const TABS: { key: string; label: string; group: string; icon: string; ne
   { key: "progress", label: "Drilling Progress", group: "Input", icon: "Pickaxe", needs: "progress" },
   { key: "collars", label: "Collar", group: "Input", icon: "MapPin", needs: "collar" },
   { key: "hours", label: "Distribution Hour", group: "Input", icon: "Clock", needs: "hours" },
-  { key: "samples", label: "Sampel", group: "Input", icon: "FlaskConical", needs: "sample" },
+  { key: "samples", label: L("Samples", "Sampel"), group: "Input", icon: "FlaskConical", needs: "sample" },
   { key: "import", label: "Import Data", group: "Data", icon: "FileSpreadsheet", needs: "any" },
-  { key: "report", label: "Laporan", group: "Data", icon: "FileText" },
+  { key: "report", label: L("Report", "Laporan"), group: "Data", icon: "FileText" },
   { key: "list", label: "Data Records", group: "Data", icon: "Database" },
-  { key: "admin", label: "Pengaturan", group: "Sistem", icon: "Settings", login: true },
+  { key: "admin", label: L("Settings", "Pengaturan"), group: L("System", "Sistem"), icon: "Settings", login: true },
 ];
 
 export function tabsFor(i: Info) {

@@ -1,4 +1,5 @@
 // Auth + sync (outbox push, config/reference/plan pull). Satu client Supabase per site.
+import { L } from './lang.js';
 import { createClient } from '@supabase/supabase-js';
 import { SITES, PHOTO_BUCKET } from './config.js';
 import * as D from './db.js';
@@ -46,7 +47,7 @@ export function enterGuest(site) {
   if (!SITES[site]) throw new Error(`Site ${site} tidak dikenal.`);
   localStorage.setItem(GUEST_KEY, site);
   client = null;
-  info = { site, email: null, name: 'Belum login', role: 'guest', role_label: 'Mode offline', can_write: true, can_admin: false, can_super: false, guest: true };
+  info = { site, email: null, name: L('Not signed in', 'Belum login'), role: 'guest', role_label: L('Offline mode', 'Mode offline'), can_write: true, can_admin: false, can_super: false, guest: true };
   return info;
 }
 export function leaveGuest() { localStorage.removeItem(GUEST_KEY); if (info?.guest) info = null; }
@@ -66,12 +67,14 @@ function makeClient(site) {
 }
 
 // entries the server refused: say why, in words a data-entry user can act on
-const FORM_LABEL = { collars: 'Collar', progress: 'Drilling Progress', disthours: 'Distribution Hour', surveys: 'Survey', samples: 'Sampel', assays: 'Assay' };
+const FORM_LABEL = { collars: 'Collar', progress: 'Drilling Progress', disthours: 'Distribution Hour', surveys: 'Survey', samples: L('Samples', 'Sampel'), assays: 'Assay' };
 const isDuplicate = m => /overlap|duplicate key|terlalu dekat|sudah (dipakai|ada)/i.test(m);
+// database guard messages are written in Indonesian: show the known one in the chosen language
+const serverText = m => { const x = /Interval (.+) m overlap dengan (.+) m di lubang (.+)\./.exec(m); return x ? L(`Interval ${x[1]} m overlaps ${x[2]} m in hole ${x[3]}.`, m) : m; };
 async function describeFailed(it) {
   const r = (await D.db[it.tbl].get(it.rec_id)) || {};
   const what = [r.sample_no || r.hole_id || r.rig_id, r.from_m != null ? `${r.from_m}–${r.to_m} m` : r.from_time ? `${r.from_time}–${r.to_time}` : ''].filter(Boolean).join(' ');
-  const detail = /duplicate key/i.test(it.err) ? 'ID atau nomor ini sudah ada di server.' : it.err;
+  const detail = /duplicate key/i.test(it.err) ? L('This ID or number already exists on the server.', 'ID atau nomor ini sudah ada di server.') : serverText(it.err);
   return { id: it.rec_id, tbl: it.tbl, title: `${FORM_LABEL[it.tbl] || it.tbl} ${what}`.trim(), duplicate: isDuplicate(it.err), detail };
 }
 async function emit() {
@@ -116,7 +119,7 @@ export async function login(site, email, password) {
   const { data, error } = await c.auth.signInWithPassword({ email, password });
   if (error) throw error;
   const p = await fetchProfile(c, data.user.id);
-  if (!p) { await c.auth.signOut(); throw new Error('Akun belum terdaftar/aktif di site ini, atau role-nya nonaktif. Hubungi site admin.'); }
+  if (!p) { await c.auth.signOut(); throw new Error(L('This account is not registered or active on this site, or its role is disabled. Contact the site admin.', 'Akun belum terdaftar/aktif di site ini, atau role-nya nonaktif. Hubungi site admin.')); }
   client = c;
   info = null;
   localStorage.removeItem(GUEST_KEY);
@@ -298,7 +301,7 @@ export async function syncNow() {
     await pull();
     localStorage.setItem(`exp_last_sync_${info.site}`, new Date().toISOString());
   } catch (e) {
-    lastError = isAuth(e) ? 'Sesi habis. Login ulang (data lokal aman).'
+    lastError = isAuth(e) ? L('Session expired. Sign in again (local data is safe).', 'Sesi habis. Login ulang (data lokal aman).')
       : isNet(e) ? '' : String(e.message || e);
   } finally { syncing = false; await emit(); }
 }

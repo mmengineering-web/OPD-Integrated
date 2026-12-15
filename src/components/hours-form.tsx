@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { L } from "@/lib/core/lang.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { core, canForm, type Info } from "@/lib/boot";
 import { takeEditing, FORM_OF } from "@/lib/editing";
@@ -93,14 +94,14 @@ export function HoursForm({ info, tick }: { info: Info; tick?: string }) {
     await D.saveRecord("disthours", r);
     if (r.rig_id) localStorage.setItem("exp_last_rig", r.rig_id);
     last.date = r.work_date; last.rig = r.rig_id;
-    toast("Tersimpan di perangkat"); S.syncSoon();
+    toast(L("Saved on this device", "Tersimpan di perangkat")); S.syncSoon();
     await reset({ date: r.work_date, rig: r.rig_id });
   }
   async function remove() {
-    if (!await ask("Hapus entri ini?", { title: "Hapus data?", ok: "Hapus", danger: true })) return;
+    if (!await ask(L("Delete this entry?", "Hapus entri ini?"), { title: L("Delete data?", "Hapus data?"), ok: L("Delete", "Hapus"), danger: true })) return;
     const { D, S } = await core();
     await D.saveRecord("disthours", { ...build(), is_deleted: true });
-    toast("Dihapus"); S.syncSoon(); await reset();
+    toast(L("Deleted", "Dihapus")); S.syncSoon(); await reset();
   }
 
   // accumulation: hours per rig and activity for the chosen date
@@ -113,7 +114,7 @@ export function HoursForm({ info, tick }: { info: Info; tick?: string }) {
     return { cols, rigIds, sum };
   }, [d, f.work_date]);
 
-  if (!ready) return <div className="text-sm text-muted-foreground" aria-busy>Memuat…</div>;
+  if (!ready) return <div className="text-sm text-muted-foreground" aria-busy>{L("Loading…", "Memuat…")}</div>;
   const rigOpts = [...d.rigs]; if (f.rig_id && !d.rigs.some((r: any) => r.rig_id === f.rig_id)) rigOpts.push({ rig_id: f.rig_id, rig_name: f.rig_id });
   const numIn = (k: "fuel_l" | "polymer_l" | "oil_hyd_l") => <Input name={k} type="number" step="0.1" min="0" inputMode="decimal" value={f[k]} onChange={e => set(k, e.target.value)} />;
 
@@ -123,23 +124,23 @@ export function HoursForm({ info, tick }: { info: Info; tick?: string }) {
         <Card>
           <CardTitle>{isEdit ? "Edit" : "Input"} distribution hour</CardTitle>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Waktu (tanggal)"><Input name="work_date" type="date" required value={f.work_date} onChange={e => setDateRig("work_date", e.target.value)} /></Field>
+            <Field label={L("Date", "Waktu (tanggal)")}><Input name="work_date" type="date" required value={f.work_date} onChange={e => setDateRig("work_date", e.target.value)} /></Field>
             <Field label="Rig">
               {d.rigs.length || f.rig_id
-                ? <Select name="rig_id" required value={f.rig_id} onChange={e => setDateRig("rig_id", e.target.value)}><option value="">Pilih</option>{rigOpts.map((r: any) => <option key={r.rig_id} value={r.rig_id}>{r.rig_name || r.rig_id}</option>)}</Select>
-                : <Input name="rig_id" required autoCapitalize="characters" placeholder="mis. RIG-01" value={f.rig_id} onChange={e => setDateRig("rig_id", e.target.value)} />}
+                ? <Select name="rig_id" required value={f.rig_id} onChange={e => setDateRig("rig_id", e.target.value)}><option value="">{L("Select", "Pilih")}</option>{rigOpts.map((r: any) => <option key={r.rig_id} value={r.rig_id}>{r.rig_name || r.rig_id}</option>)}</Select>
+                : <Input name="rig_id" required autoCapitalize="characters" placeholder={L("e.g. RIG-01", "mis. RIG-01")} value={f.rig_id} onChange={e => setDateRig("rig_id", e.target.value)} />}
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Field label="From"><Input name="from_time" type="time" required value={f.from_time} onChange={e => setTime("from_time", e.target.value)} /></Field>
             <Field label="To"><Input name="to_time" type="time" required value={f.to_time} onChange={e => setTime("to_time", e.target.value)} /></Field>
-            <Field label="Durasi (menit)"><Input name="dur" type="number" min="1" max="1440" step="1" inputMode="numeric" placeholder="atau isi ini" value={f.dur} onChange={e => setDur(e.target.value)} /></Field>
-            <Field label="Jam"><Input name="hrs" readOnly value={hrs ? fmtH(hrs) : ""} /></Field>
+            <Field label={L("Duration (min)", "Durasi (menit)")}><Input name="dur" type="number" min="1" max="1440" step="1" inputMode="numeric" placeholder={L("or fill this", "atau isi ini")} value={f.dur} onChange={e => setDur(e.target.value)} /></Field>
+            <Field label={L("Hours", "Jam")}><Input name="hrs" readOnly value={hrs ? fmtH(hrs) : ""} /></Field>
           </div>
           <Field label="Activity"><Select name="activity" value={f.activity} onChange={e => set("activity", e.target.value)}>
             {d.acts.map((a: any) => <option key={a.code} value={a.code}>{a.label}</option>)}
             {f.activity && !d.acts.some((a: any) => a.code === f.activity) && <option value={f.activity}>{f.activity}</option>}</Select></Field>
-          <fieldset className="flex flex-col gap-3 rounded-lg border p-3"><legend className="px-1 text-sm font-semibold text-brand">Consumables (opsional)</legend>
+          <fieldset className="flex flex-col gap-3 rounded-lg border p-3"><legend className="px-1 text-sm font-semibold text-brand">{L("Consumables (optional)", "Consumables (opsional)")}</legend>
             <div className="grid grid-cols-3 gap-3"><Field label="Fuel (L)">{numIn("fuel_l")}</Field><Field label="Polymer (L)">{numIn("polymer_l")}</Field><Field label="Hyd oil (L)">{numIn("oil_hyd_l")}</Field></div>
           </fieldset>
           <Field label="Remarks"><Textarea name="remarks" rows={2} value={f.remarks} onChange={e => set("remarks", e.target.value)} /></Field>
@@ -158,10 +159,10 @@ export function HoursForm({ info, tick }: { info: Info; tick?: string }) {
                 {acc.cols.map((a: any) => { const v = acc.sum(rg, a.code); return <td key={a.code} className="px-2.5 py-2 text-right tabular-nums">{v ? fmtH(v) : "–"}</td>; })}
                 <td className="px-2.5 py-2 text-right font-semibold tabular-nums">{fmtH(acc.cols.reduce((t: number, a: any) => t + acc.sum(rg, a.code), 0))}</td></tr>
             ))}</tbody></table></div>
-        ) : <p className="text-sm text-muted-foreground">Belum ada jam rig di tanggal ini.</p>}
+        ) : <p className="text-sm text-muted-foreground">{L("No rig hours on this date yet.", "Belum ada jam rig di tanggal ini.")}</p>}
       </Card>
 
-      <RecordList id="f:disthours" title="Data Distribution Hour" rows={d.rows} cols={d.cols} sort={{ k: "work_date", dir: -1 }}
+      <RecordList id="f:disthours" title={L("Distribution Hour records", "Data Distribution Hour")} rows={d.rows} cols={d.cols} sort={{ k: "work_date", dir: -1 }}
         onOpen={r => { const x = d.all.find(y => y.id === r.id); if (x) { setRec(x); setF(toForm(x)); setErrors([]); window.scrollTo({ top: 0, behavior: "smooth" }); } }}
         canOpen={() => canForm(info, FORM_OF.disthours)} />
     </div>

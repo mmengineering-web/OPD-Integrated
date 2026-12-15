@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { L } from "@/lib/core/lang.js";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -67,12 +68,12 @@ export function RecordList({ id, title, rows, cols, sort, open = true, onOpen, c
   return (
     <details className="reclist group rounded-xl border bg-card shadow-sm" open={st.open} onToggle={e => { const o = (e.target as HTMLDetailsElement).open; setSt(s => (s.open === o ? s : { ...s, open: o })); }} id={`rl-${id}`}>
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-[var(--card-pad)] py-4">
-        <h2 className="flex items-center gap-2 text-lg font-semibold leading-tight before:h-[1.05em] before:w-1.5 before:rounded-full before:bg-primary">{title} <span className="cnt text-sm font-normal text-muted-foreground">({cur.length === rows.length ? rows.length : `${cur.length} dari ${rows.length}`})</span></h2>
+        <h2 className="flex items-center gap-2 text-lg font-semibold leading-tight before:h-[1.05em] before:w-1.5 before:rounded-full before:bg-primary">{title} <span className="cnt text-sm font-normal text-muted-foreground">({cur.length === rows.length ? rows.length : L(`${cur.length} of ${rows.length}`, `${cur.length} dari ${rows.length}`)})</span></h2>
         <ChevronDown className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
       <div className="flex flex-col gap-3 px-[var(--card-pad)] pb-[var(--card-pad)]">
         <div className="flex gap-2">
-          <input type="search" className="rl-q h-[var(--control-h-sm)] min-w-0 flex-1 rounded-md border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring" placeholder={`Cari di ${title}…`} value={st.q} autoComplete="off" onChange={e => setSt(s => ({ ...s, q: e.target.value, limit: 100 }))} />
+          <input type="search" className="rl-q h-[var(--control-h-sm)] min-w-0 flex-1 rounded-md border border-input bg-card px-3 text-sm outline-none focus-visible:border-ring" placeholder={L(`Search ${title}…`, `Cari di ${title}…`)} value={st.q} autoComplete="off" onChange={e => setSt(s => ({ ...s, q: e.target.value, limit: 100 }))} />
           <button type="button" className="rl-reset h-[var(--control-h-sm)] shrink-0 rounded-md border border-input px-3 text-sm hover:bg-accent" onClick={() => setSt(s => ({ ...s, q: "", f: {}, limit: 100 }))}>Reset filter</button>
         </div>
         {note && <div className="text-xs text-muted-foreground">{note}</div>}
@@ -80,7 +81,7 @@ export function RecordList({ id, title, rows, cols, sort, open = true, onOpen, c
           <table className="grid w-full border-collapse text-sm">
             <thead className="sticky top-0 z-[1] bg-muted text-left">
               <tr>
-                {select && <th className="w-9 px-2 py-2"><input type="checkbox" className="size-4 accent-[var(--primary)]" aria-label="Pilih semua yang tampil" checked={cur.length > 0 && nSel === cur.length} ref={el => { if (el) el.indeterminate = nSel > 0 && nSel < cur.length; }} onChange={e => toggleAll(e.target.checked)} /></th>}
+                {select && <th className="w-9 px-2 py-2"><input type="checkbox" className="size-4 accent-[var(--primary)]" aria-label={L("Select all shown", "Pilih semua yang tampil")} checked={cur.length > 0 && nSel === cur.length} ref={el => { if (el) el.indeterminate = nSel > 0 && nSel < cur.length; }} onChange={e => toggleAll(e.target.checked)} /></th>}
                 {cols.map(c => (
                   <th key={c.k} className="cursor-pointer select-none whitespace-nowrap px-2.5 py-2 text-xs font-semibold text-muted-foreground" onClick={() => setSt(s => ({ ...s, sort: s.sort?.k === c.k ? { k: c.k, dir: (-s.sort.dir) as 1 | -1 } : { k: c.k, dir: 1 } }))}>
                     {c.label}<span aria-hidden>{st.sort?.k === c.k ? (st.sort.dir > 0 ? " ▲" : " ▼") : ""}</span>
@@ -92,13 +93,13 @@ export function RecordList({ id, title, rows, cols, sort, open = true, onOpen, c
                 {cols.map(c => (
                   <th key={c.k} className="px-1.5 pb-2 font-normal">
                     {c.type === "enum" ? (
-                      <select className={inp} aria-label={`Filter ${c.label}`} value={fv(c.k, "v")} onChange={e => setF(c.k, "v", e.target.value)}><option value="">Semua</option>{enumOpts(c).map(x => <option key={x.v} value={x.v}>{x.t}</option>)}</select>
+                      <select className={inp} aria-label={`Filter ${c.label}`} value={fv(c.k, "v")} onChange={e => setF(c.k, "v", e.target.value)}><option value="">{L("All", "Semua")}</option>{enumOpts(c).map(x => <option key={x.v} value={x.v}>{x.t}</option>)}</select>
                     ) : c.type === "num" ? (
                       <div className="flex gap-1"><input className={inp} type="number" step="any" placeholder="min" aria-label={`${c.label} minimum`} value={fv(c.k, "min")} onChange={e => setF(c.k, "min", e.target.value)} /><input className={inp} type="number" step="any" placeholder="max" aria-label={`${c.label} maksimum`} value={fv(c.k, "max")} onChange={e => setF(c.k, "max", e.target.value)} /></div>
                     ) : c.type === "date" ? (
-                      <div className="flex gap-1"><input className={inp} type="date" aria-label={`${c.label} dari`} value={fv(c.k, "from")} onChange={e => setF(c.k, "from", e.target.value)} /><input className={inp} type="date" aria-label={`${c.label} sampai`} value={fv(c.k, "to")} onChange={e => setF(c.k, "to", e.target.value)} /></div>
+                      <div className="flex gap-1"><input className={inp} type="date" aria-label={L(`${c.label} from`, `${c.label} dari`)} value={fv(c.k, "from")} onChange={e => setF(c.k, "from", e.target.value)} /><input className={inp} type="date" aria-label={L(`${c.label} to`, `${c.label} sampai`)} value={fv(c.k, "to")} onChange={e => setF(c.k, "to", e.target.value)} /></div>
                     ) : (
-                      <input className={inp} type="search" placeholder="cari" aria-label={`Filter ${c.label}`} value={fv(c.k, "v")} onChange={e => setF(c.k, "v", e.target.value)} />
+                      <input className={inp} type="search" placeholder={L("search", "cari")} aria-label={`Filter ${c.label}`} value={fv(c.k, "v")} onChange={e => setF(c.k, "v", e.target.value)} />
                     )}
                   </th>
                 ))}
@@ -115,12 +116,12 @@ export function RecordList({ id, title, rows, cols, sort, open = true, onOpen, c
                   </tr>
                 );
               })}
-              {!shown.length && <tr><td colSpan={cols.length + (select ? 1 : 0)} className="px-3 py-4 text-muted-foreground">{rows.length ? "Tidak ada data yang cocok dengan filter." : (empty ?? "Belum ada data.")}</td></tr>}
+              {!shown.length && <tr><td colSpan={cols.length + (select ? 1 : 0)} className="px-3 py-4 text-muted-foreground">{rows.length ? L("No data matches the filter.", "Tidak ada data yang cocok dengan filter.") : (empty ?? L("No data yet.", "Belum ada data."))}</td></tr>}
             </tbody>
           </table>
         </div>
         <div className="text-xs text-muted-foreground">
-          {cur.length > st.limit ? <>{st.limit} dari {cur.length} baris tampil. <button type="button" className="rounded border border-input px-2 py-1" onClick={() => setSt(s => ({ ...s, limit: s.limit + 200 }))}>Tampilkan lebih banyak</button></> : cur.length && onOpen ? "Ketuk baris untuk membuka." : ""}
+          {cur.length > st.limit ? <>{st.limit} {L("of", "dari")} {cur.length} {L("rows shown.", "baris tampil.")} <button type="button" className="rounded border border-input px-2 py-1" onClick={() => setSt(s => ({ ...s, limit: s.limit + 200 }))}>{L("Show more", "Tampilkan lebih banyak")}</button></> : cur.length && onOpen ? L("Tap a row to open it.", "Ketuk baris untuk membuka.") : ""}
         </div>
       </div>
     </details>
