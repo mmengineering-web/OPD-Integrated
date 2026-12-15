@@ -209,6 +209,17 @@ function Main({ info, sites, onSwitch, onPortalLogout, onLogout }: { info: Info;
           </div>
         )}
         <div className="mb-4 flex flex-wrap items-baseline gap-x-3"><h1 className="font-serif text-2xl font-medium tracking-tight">{cur?.label}</h1><span className="font-mono text-xs text-muted-foreground">{info.site}</span></div>
+        {!!st.failed?.length && (
+          <div role="alert" className="mb-4 rounded-md border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-sm">
+            <div className="font-medium text-danger">{st.failed.length} data belum terkirim ke server</div>
+            <ul className="mt-1 space-y-1">
+              {st.failed.slice(0, 5).map(f => (
+                <li key={f.id}><span className="font-medium">{f.duplicate ? "Data ganda" : "Ditolak"}: {f.title}.</span> {f.detail}</li>
+              ))}
+            </ul>
+            <div className="mt-1 text-muted-foreground">Data ganda bisa terjadi bila HP lain sudah mengirim data yang sama. Buka datanya, lalu perbaiki atau hapus.</div>
+          </div>
+        )}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }} data-tab={tab} id="view">
             {tab === "progress" ? <ProgressForm info={info} tick={`${st.last}-${st.pending}`} />

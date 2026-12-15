@@ -65,11 +65,26 @@ function makeClient(site) {
   });
 }
 
+// entries the server refused: say why, in words a data-entry user can act on
+const FORM_LABEL = { collars: 'Collar', progress: 'Drilling Progress', disthours: 'Distribution Hour', surveys: 'Survey', samples: 'Sampel', assays: 'Assay' };
+const isDuplicate = m => /overlap|duplicate key|terlalu dekat|sudah (dipakai|ada)/i.test(m);
+async function describeFailed(it) {
+  const r = (await D.db[it.tbl].get(it.rec_id)) || {};
+  const what = [r.sample_no || r.hole_id || r.rig_id, r.from_m != null ? `${r.from_m}–${r.to_m} m` : r.from_time ? `${r.from_time}–${r.to_time}` : ''].filter(Boolean).join(' ');
+  const detail = /duplicate key/i.test(it.err) ? 'ID atau nomor ini sudah ada di server.' : it.err;
+  return { id: it.rec_id, title: `${FORM_LABEL[it.tbl] || it.tbl} ${what}`.trim(), duplicate: isDuplicate(it.err), detail };
+}
 async function emit() {
-  let pending = 0;
-  try { pending = D.db ? await D.db.outbox.count() : 0; } catch {}
+  let pending = 0, failed = [];
+  try {
+    if (D.db) {
+      const all = await D.db.outbox.toArray();
+      pending = all.length;
+      failed = await Promise.all(all.filter(o => o.err).map(describeFailed));
+    }
+  } catch {}
   const st = {
-    pending, online: navigator.onLine, syncing, error: lastError,
+    failed, pending, online: navigator.onLine, syncing, error: lastError,
     last: info ? localStorage.getItem(`exp_last_sync_${info.site}`) : null,
   };
   listeners.forEach(f => f(st));
