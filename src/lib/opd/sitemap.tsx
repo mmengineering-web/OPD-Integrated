@@ -1,4 +1,4 @@
-import { Building2, BookOpen, Calculator, ClipboardList, Compass, Database, Box, FileSpreadsheet, FileText, Home, ShieldCheck, LayoutDashboard, LifeBuoy, Map, Pickaxe, Smartphone, TrendingUp, UserCog, Wrench } from "lucide-react";
+import { Building2, BookOpen, Calculator, ClipboardList, Compass, Database, Box, FileSpreadsheet, FolderOpen, FileText, Home, ShieldCheck, LayoutDashboard, LifeBuoy, Map, Pickaxe, Smartphone, TrendingUp, UserCog, Wrench } from "lucide-react";
 
 export type NavKey = "home" | "portal" | "production" | "explo" | "documents" | "tools" | "help";
 /** What a page needs: any account, a usable production or exploration project, the Hub production project, or super admin. */
@@ -33,6 +33,7 @@ export const SECTIONS: SiteSection[] = [
     { label: "Maps", href: "/exploration/maps/", icon: Map, need: "exploration", aka: "interactive maps collars layers" },
     { label: "3D Hole", href: "/exploration/3d-hole/", icon: Box, need: "exploration" },
     { label: "Requests", href: "/exploration/request-data/", icon: Database, need: "exploration", aka: "request data dataset" },
+    { label: "Exploration Data Folder", href: "/exploration/data-folder/", icon: FolderOpen, need: "exploration", aka: "onedrive upload files model mdl str surpac leapfrog" },
   ] },
   { key: "documents", label: "Documents", href: "/documents/", icon: FileText, items: [
     { label: "Overview", href: "/documents/", icon: FileText },

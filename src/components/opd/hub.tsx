@@ -98,7 +98,7 @@ function AccessRows({ access, need }: { access: Access; need: Need }) {
  * "You don't have access to this page"; otherwise it shows the person's access and what the page will contain.
  */
 export function GatedPage({ active, parent, title, lead, need, tag = "Planned", will, action }:
-  { active: NavKey; parent: { label: string; href: string }; title: string; lead: string; need: Need; tag?: string; will: string[]; action?: { label: string; href: string } }) {
+  { active: NavKey; parent: { label: string; href: string }; title: string; lead: string; need: Need; tag?: string; will: string[]; action?: { label: string; href: string; external?: boolean } }) {
   const sec = SECTIONS.find(x => x.key === active)!;
   const Icon = sec.items.find(i => i.label === title)?.icon ?? sec.icon;
   return (
@@ -123,7 +123,7 @@ export function GatedPage({ active, parent, title, lead, need, tag = "Planned", 
             <ol className="flex flex-col gap-2.5">{will.map((w, i) => (
               <li key={w} className="flex gap-3 text-sm"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent font-mono text-xs text-brand">{i + 1}</span><span className="pt-0.5 text-muted-foreground">{w}</span></li>
             ))}</ol>
-            {action && <a href={action.href} className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-link">{action.label}<ArrowRight className="size-4" aria-hidden /></a>}
+            {action && <a href={action.href} {...(action.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-link">{action.label}<ArrowRight className="size-4" aria-hidden /></a>}
           </Card>
         </div>
       </>
