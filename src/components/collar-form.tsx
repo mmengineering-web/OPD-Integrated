@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { L } from "@/lib/core/lang.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Compass } from "lucide-react";
 import { core, canForm, type Info } from "@/lib/boot";
@@ -92,15 +93,15 @@ export function CollarForm({ info, tick }: { info: Info; tick?: string }) {
       if (p?.blob) { r.photo_path = want; await D.db.photos.put({ id: r.id, blob: p.blob, uploaded: false }); }
     }
     await D.saveRecord("collars", r);
-    toast("Tersimpan di perangkat"); S.syncSoon();
+    toast(L("Saved on this device", "Tersimpan di perangkat")); S.syncSoon();
     await reset();
   }
 
   async function remove() {
-    if (!await ask("Hapus collar ini? (soft delete)", { title: "Hapus data?", ok: "Hapus", danger: true })) return;
+    if (!await ask(L("Delete this collar? (soft delete)", "Hapus collar ini? (soft delete)"), { title: L("Delete data?", "Hapus data?"), ok: L("Delete", "Hapus"), danger: true })) return;
     const { D, S } = await core();
     await D.saveRecord("collars", { ...build(), is_deleted: true });
-    toast("Dihapus"); S.syncSoon(); await reset();
+    toast(L("Deleted", "Dihapus")); S.syncSoon(); await reset();
   }
 
   async function genId() {
@@ -112,15 +113,15 @@ export function CollarForm({ info, tick }: { info: Info; tick?: string }) {
   }
 
   function getGps() {
-    if (!navigator.geolocation) return toast("GPS tidak tersedia di perangkat ini", "err");
-    setGps("Mengambil posisi…");
+    if (!navigator.geolocation) return toast(L("GPS is not available on this device", "GPS tidak tersedia di perangkat ini"), "err");
+    setGps(L("Getting position…", "Mengambil posisi…"));
     navigator.geolocation.getCurrentPosition(p => {
       setF(x => ({ ...x, asbuilt_lat: p.coords.latitude.toFixed(7), asbuilt_lon: p.coords.longitude.toFixed(7), asbuilt_elev: p.coords.altitude != null ? p.coords.altitude.toFixed(1) : x.asbuilt_elev, gps_accuracy_m: p.coords.accuracy.toFixed(1) }));
-      setGps(`Akurasi ±${p.coords.accuracy.toFixed(1)} m` + (p.coords.accuracy > d.gpsMax ? `. Melebihi batas ${d.gpsMax} m, ulangi di area terbuka` : ""));
-    }, err => setGps("Gagal: " + err.message), { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 });
+      setGps(L(`Accuracy ±${p.coords.accuracy.toFixed(1)} m`, `Akurasi ±${p.coords.accuracy.toFixed(1)} m`) + (p.coords.accuracy > d.gpsMax ? L(`. Over the ${d.gpsMax} m limit, retry in an open area`, `. Melebihi batas ${d.gpsMax} m, ulangi di area terbuka`) : ""));
+    }, err => setGps(L("Failed: ", "Gagal: ") + err.message), { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 });
   }
 
-  if (!ready) return <div className="text-sm text-muted-foreground" aria-busy>Memuat…</div>;
+  if (!ready) return <div className="text-sm text-muted-foreground" aria-busy>{L("Loading…", "Memuat…")}</div>;
   const numIn = (k: (typeof NUMS)[number], extra: React.ComponentProps<"input"> = {}) => <Input name={k} type="number" step="any" inputMode="decimal" value={f[k]} onChange={e => set(k, e.target.value)} {...extra} />;
   const unknownProspect = f.prospect && !prospects.some(p => p.prospect_code === f.prospect);
 
@@ -129,44 +130,44 @@ export function CollarForm({ info, tick }: { info: Info; tick?: string }) {
       <form onSubmit={e => { e.preventDefault(); save(); }} autoComplete="off" id="f" style={{ ["--i" as string]: 0 }}>
         <Card>
           <CardTitle>{isEdit ? "Edit" : "Input"} collar</CardTitle>
-          <Field label="Pilih dari rencana (opsional)" hint={planned.length ? `${planned.length} lubang rencana (status "rencana"). Pilih untuk melengkapi lubang yang sudah direncanakan (koordinat as-built, status), atau biarkan untuk lubang baru.` : 'Belum ada lubang rencana di HP ini. Daftar ini terisi dari collar berstatus "rencana"; tambahkan lewat form ini atau sinkronkan setelah login.'}>
+          <Field label={L("Pick from plan (optional)", "Pilih dari rencana (opsional)")} hint={planned.length ? L(`${planned.length} planned holes. Pick one to complete it (as-built coordinates, status), or leave empty for a new hole.`, `${planned.length} lubang rencana (status "rencana"). Pilih untuk melengkapi lubang yang sudah direncanakan (koordinat as-built, status), atau biarkan untuk lubang baru.`) : L('No planned holes on this phone. This list fills from collars with a planned status; add one with this form or sync after sign-in.', 'Belum ada lubang rencana di HP ini. Daftar ini terisi dari collar berstatus "rencana"; tambahkan lewat form ini atau sinkronkan setelah login.')}>
             <Select id="pick" value={rec?.id ?? ""} onChange={e => { const c = d.all.find(x => x.id === e.target.value); if (c) { setRec(c); setF(toForm(c)); ph.reset(); } else reset(); }}>
-              <option value="">Lubang baru / tak terencana</option>{planned.map(c => <option key={c.id} value={c.id}>{c.hole_id}</option>)}
+              <option value="">{L("New / unplanned hole", "Lubang baru / tak terencana")}</option>{planned.map(c => <option key={c.id} value={c.id}>{c.hole_id}</option>)}
             </Select>
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Hole ID"><MaskedInput name="hole_id" mask={maskHoleId} required autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="WKM-DD-0004" value={f.hole_id} onValueChange={v => set("hole_id", v)} /></Field>
-            <Field label="Tipe"><Select name="hole_type" value={f.hole_type} onChange={e => set("hole_type", e.target.value)}>{d.types.map((t: any) => <option key={t.code} value={t.code}>{t.label}</option>)}</Select></Field>
+            <Field label={L("Type", "Tipe")}><Select name="hole_type" value={f.hole_type} onChange={e => set("hole_type", e.target.value)}>{d.types.map((t: any) => <option key={t.code} value={t.code}>{t.label}</option>)}</Select></Field>
           </div>
-          <Button type="button" variant="outline" size="sm" className="w-fit" onClick={genId} id="b-genid">Buat Hole ID baru (tak terencana)</Button>
+          <Button type="button" variant="outline" size="sm" className="w-fit" onClick={genId} id="b-genid">{L("Create new Hole ID (unplanned)", "Buat Hole ID baru (tak terencana)")}</Button>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Prospect"><Select name="prospect" value={f.prospect} onChange={e => set("prospect", e.target.value)}><option value="">Pilih</option>
+            <Field label="Prospect"><Select name="prospect" value={f.prospect} onChange={e => set("prospect", e.target.value)}><option value="">{L("Select", "Pilih")}</option>
               {prospects.map(p => <option key={p.prospect_code} value={p.prospect_code}>{p.prospect_name}</option>)}
-              {unknownProspect && <option value={f.prospect}>{f.prospect} (tidak terdaftar)</option>}</Select></Field>
+              {unknownProspect && <option value={f.prospect}>{f.prospect} {L("(not registered)", "(tidak terdaftar)")}</option>}</Select></Field>
             <Field label="Status"><Select name="status" value={f.status} onChange={e => set("status", e.target.value)}>{d.statuses.map((t: any) => <option key={t.code} value={t.code}>{t.label}</option>)}</Select></Field>
           </div>
           <fieldset className="flex flex-col gap-3 rounded-lg border p-3"><legend className="px-1 text-sm font-semibold text-brand">Planned</legend>
             <div className="grid grid-cols-2 gap-3"><Field label="Lat">{numIn("planned_lat")}</Field><Field label="Lon">{numIn("planned_lon")}</Field></div>
-            <div className="grid grid-cols-2 gap-3"><Field label="Elevasi (m)">{numIn("planned_elev")}</Field><Field label="Planned depth (m)">{numIn("planned_depth_m")}</Field></div>
+            <div className="grid grid-cols-2 gap-3"><Field label={L("Elevation (m)", "Elevasi (m)")}>{numIn("planned_elev")}</Field><Field label="Planned depth (m)">{numIn("planned_depth_m")}</Field></div>
           </fieldset>
           <fieldset className="flex flex-col gap-3 rounded-lg border p-3"><legend className="px-1 text-sm font-semibold text-brand">As-built (GPS)</legend>
-            <div className="flex flex-wrap items-center gap-3"><Button type="button" variant="outline" onClick={getGps} id="b-gps"><Compass />Ambil GPS</Button><span id="gpsmsg" className="text-xs text-muted-foreground">{gps}</span></div>
+            <div className="flex flex-wrap items-center gap-3"><Button type="button" variant="outline" onClick={getGps} id="b-gps"><Compass />{L("Get GPS", "Ambil GPS")}</Button><span id="gpsmsg" className="text-xs text-muted-foreground">{gps}</span></div>
             <div className="grid grid-cols-2 gap-3"><Field label="Lat">{numIn("asbuilt_lat")}</Field><Field label="Lon">{numIn("asbuilt_lon")}</Field></div>
-            <div className="grid grid-cols-2 gap-3"><Field label="Elevasi (m)">{numIn("asbuilt_elev")}</Field><Field label="Akurasi GPS (m)">{numIn("gps_accuracy_m")}</Field></div>
+            <div className="grid grid-cols-2 gap-3"><Field label={L("Elevation (m)", "Elevasi (m)")}>{numIn("asbuilt_elev")}</Field><Field label={L("GPS accuracy (m)", "Akurasi GPS (m)")}>{numIn("gps_accuracy_m")}</Field></div>
             <Field label="Total depth (m)">{numIn("total_depth_m")}</Field>
           </fieldset>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Dip (°)">{numIn("dip_deg", { min: -90, max: 90, placeholder: "-90" })}</Field>
             <Field label="Azimuth (°)">{numIn("azimuth_deg", { min: 0, max: 360, placeholder: "0" })}</Field>
           </div>
-          <p className="-mt-2 text-xs text-muted-foreground">Kosong = lubang vertikal (dip -90, azimuth 0).</p>
-          <PhotoField label="Foto collar" ph={ph} rec={rec} name={hid ? `Nama file otomatis: ${hid}.jpg` : "Nama file otomatis: sama dengan Hole ID (isi Hole ID dulu)."} />
-          <Field label="Catatan"><Textarea name="remarks" rows={2} value={f.remarks} onChange={e => set("remarks", e.target.value)} /></Field>
+          <p className="-mt-2 text-xs text-muted-foreground">{L("Empty = vertical hole (dip -90, azimuth 0).", "Kosong = lubang vertikal (dip -90, azimuth 0).")}</p>
+          <PhotoField label={L("Collar photo", "Foto collar")} ph={ph} rec={rec} name={hid ? L(`Automatic file name: ${hid}.jpg`, `Nama file otomatis: ${hid}.jpg`) : L("Automatic file name: same as Hole ID (fill in Hole ID first).", "Nama file otomatis: sama dengan Hole ID (isi Hole ID dulu).")} />
+          <Field label={L("Remarks", "Catatan")}><Textarea name="remarks" rows={2} value={f.remarks} onChange={e => set("remarks", e.target.value)} /></Field>
           <Msgs errors={errors} warns={warns} />
           <FormActions isEdit={isEdit} onCancel={reset} onDelete={remove} warnMode={!!warns.length && !errors.length} onForce={() => save(true)} />
         </Card>
       </form>
-      <RecordList id="f:collars" title="Data Collar" rows={d.rows} cols={d.cols} sort={{ k: "hole_id", dir: 1 }}
+      <RecordList id="f:collars" title={L("Collar records", "Data Collar")} rows={d.rows} cols={d.cols} sort={{ k: "hole_id", dir: 1 }}
         onOpen={r => { const c = d.all.find(x => x.id === r.id); if (c) { setRec(c); setF(toForm(c)); ph.reset(); window.scrollTo({ top: 0, behavior: "smooth" }); } }}
         canOpen={() => canForm(info, FORM_OF.collars)} />
     </div>

@@ -1,4 +1,5 @@
 "use client";
+import { L, lang, setLang } from "@/lib/core/lang.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle, Box, Clock, Database, Ellipsis, FileSpreadsheet, FileText, FlaskConical, Layers, LayoutDashboard, LogOut, Map as MapIcon, MapPin, Moon,
@@ -18,6 +19,7 @@ import { CollarForm } from "./collar-form";
 import { HoursForm } from "./hours-form";
 import { SampleForm } from "./sample-form";
 import { ConfirmProvider } from "./confirm";
+import { ConflictCompare } from "./conflict-compare";
 import { ReportView } from "./report-view";
 import { DataRecords } from "./data-records";
 import { ImportView } from "./import-view";
@@ -111,6 +113,7 @@ function Main({ info, sites, onSwitch, onPortalLogout, onLogout }: { info: Info;
   const tabs = useMemo(() => tabsFor(info), [info]);
   const [tab, setTab] = useState(tabs[0]?.key ?? "report");
   const [pal, setPal] = useState(false);
+  const [compareId, setCompareId] = useState<string | null>(null);
   const [st, setSt] = useState<SyncStatus>({ pending: 0, online: true, syncing: false, error: null, last: null });
   const { theme, toggle: toggleTheme } = useTheme();
   const chipKey = `${st.online}-${st.syncing}-${st.pending}-${!!st.error}`;
@@ -149,14 +152,14 @@ function Main({ info, sites, onSwitch, onPortalLogout, onLogout }: { info: Info;
   const cur = TABS.find(t => t.key === tab);
 
   const chip = st.error ? { t: "error sync", s: "error", c: "text-danger border-[var(--danger-border)] bg-[var(--danger-bg)]", i: "AlertTriangle" }
-    : !st.online ? { t: `offline · ${st.pending} menunggu`, s: st.pending ? `${st.pending} menunggu` : "offline", c: "text-warning border-[var(--warning-border)] bg-[var(--warning-bg)]", i: "WifiOff" }
-    : st.syncing ? { t: "mengirim…", s: "kirim…", c: "text-info border-[var(--info-border)] bg-[var(--info-bg)]", i: "RefreshCw" }
+    : !st.online ? { t: L(`offline · ${st.pending} waiting`, `offline · ${st.pending} menunggu`), s: st.pending ? L(`${st.pending} waiting`, `${st.pending} menunggu`) : "offline", c: "text-warning border-[var(--warning-border)] bg-[var(--warning-bg)]", i: "WifiOff" }
+    : st.syncing ? { t: L("sending…", "mengirim…"), s: L("sending…", "kirim…"), c: "text-info border-[var(--info-border)] bg-[var(--info-bg)]", i: "RefreshCw" }
     : { t: `online · ${st.pending} pending`, s: st.pending ? `${st.pending} pending` : "online", c: "text-success border-[var(--success-border)] bg-[var(--success-bg)]", i: "Wifi" };
 
   const access = useMemo(() => { const a = loadAccess(); return a?.ok ? a : null; }, []);
   const account = {
     label: `${info.name} · ${info.role_label}`, signOut: logout, portal: onPortal,
-    signOutLabel: info.guest ? "Login" : onPortal ? "Sign out" : "Keluar",
+    signOutLabel: info.guest ? "Login" : onPortal ? "Sign out" : L("Sign out", "Keluar"),
   };
   const sideExtra: SideExtra = ({ collapsed }) => groups.map(([g, items]) => (
     <div key={g} className="flex flex-col gap-0.5">
@@ -183,32 +186,45 @@ function Main({ info, sites, onSwitch, onPortalLogout, onLogout }: { info: Info;
             {t.label.split(" ")[0]}
           </button>
         ))}
-        <button onClick={() => setPal(true)} className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 overflow-hidden text-[.6875rem] font-medium text-muted-foreground" aria-label="Lainnya">
+        <button onClick={() => setPal(true)} className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 overflow-hidden text-[.6875rem] font-medium text-muted-foreground" aria-label={L("More", "Lainnya")}>
           <span className="grid h-7 w-12 place-items-center rounded-full"><Ellipsis className="size-5" /></span>Lainnya
         </button>
       </nav>
         }
         headerExtra={<>
-          {!(onPortal && sites.length > 1) && <span id="site-chip" className="mr-1 inline-flex h-7 items-center gap-1.5 rounded-md bg-primary px-2.5 font-mono text-xs font-semibold text-primary-foreground" title="Site tujuan data"><MapPin className="size-3" aria-hidden />{info.site}</span>}
+          {!(onPortal && sites.length > 1) && <span id="site-chip" className="mr-1 inline-flex h-7 items-center gap-1.5 rounded-md bg-primary px-2.5 font-mono text-xs font-semibold text-primary-foreground" title={L("Data destination site", "Site tujuan data")}><MapPin className="size-3" aria-hidden />{info.site}</span>}
           {onPortal && sites.length > 1 && (
-            <select id="site-switch" value={info.site} aria-label="Ganti site" className="h-8 rounded-md border bg-card px-2 text-xs font-medium"
-              onChange={async e => { const ok = await onSwitch(e.target.value); if (!ok) toast("Tidak bisa membuka site itu. Masuk ulang lewat One Portal."); }}>
+            <select id="site-switch" value={info.site} aria-label={L("Change site", "Ganti site")} className="h-8 rounded-md border bg-card px-2 text-xs font-medium"
+              onChange={async e => { const ok = await onSwitch(e.target.value); if (!ok) toast(L("Cannot open that site. Sign in again through One Portal.", "Tidak bisa membuka site itu. Masuk ulang lewat One Portal.")); }}>
               {sites.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
           )}
           <motion.span key={chipKey} initial={{ scale: 0.92, opacity: 0.6 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 500, damping: 22 }}
             className={cn("mr-1 inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium", chip.c)} id="sync-chip"><Ico name={chip.i} className={cn("size-3", st.syncing && "animate-spin")} /><span className="sm:hidden">{chip.s}</span><span className="hidden sm:inline">{chip.t}</span></motion.span>
-          <Button variant="ghost" size="sm" onClick={() => setPal(true)} aria-label="Cari atau buka perintah" id="b-pal"><Search /><kbd className="hidden rounded border bg-muted px-1.5 font-mono text-[.6875rem] text-muted-foreground sm:inline">Ctrl K</kbd></Button>
-          {!info.guest && <Button variant="ghost" size="icon" onClick={() => core().then(c => c.S.syncNow())} aria-label="Sync sekarang"><RefreshCw /></Button>}
+          <Button variant="ghost" size="sm" onClick={() => setPal(true)} aria-label={L("Search or run a command", "Cari atau buka perintah")} id="b-pal"><Search /><kbd className="hidden rounded border bg-muted px-1.5 font-mono text-[.6875rem] text-muted-foreground sm:inline">Ctrl K</kbd></Button>
+          {!info.guest && <Button variant="ghost" size="icon" onClick={() => core().then(c => c.S.syncNow())} aria-label={L("Sync now", "Sync sekarang")}><RefreshCw /></Button>}
+          <Button variant="ghost" size="sm" id="b-lang" onClick={() => setLang(lang() === "en" ? "id" : "en")} aria-label={L("Switch to Indonesian", "Ganti ke bahasa Inggris")}>{lang() === "en" ? "ID" : "EN"}</Button>
         </>}>
         <Breadcrumb className="mb-4" items={[{ label: "Home", href: "/" }, { label: "Exploration", href: "/exploration/" }, { label: "Data Entry", href: undefined }, { label: cur?.label ?? info.site }]} />
         {info.guest && (
           <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-3 text-sm text-warning" id="guest-strip" role="status">
-            <span>Mode offline. Data ini disimpan untuk site <b className="font-mono">{info.site}</b> dan terkirim setelah Anda login.</span>
-            <Button variant="outline" size="sm" className="ml-auto" onClick={logout} id="b-change-site">Salah site? Ganti site</Button>
+            <span>{L("Offline mode. This data is saved for site", "Mode offline. Data ini disimpan untuk site")} <b className="font-mono">{info.site}</b> {L("and is sent after you sign in.", "dan terkirim setelah Anda login.")}</span>
+            <Button variant="outline" size="sm" className="ml-auto" onClick={logout} id="b-change-site">{L("Wrong site? Change site", "Salah site? Ganti site")}</Button>
           </div>
         )}
         <div className="mb-4 flex flex-wrap items-baseline gap-x-3"><h1 className="font-serif text-2xl font-medium tracking-tight">{cur?.label}</h1><span className="font-mono text-xs text-muted-foreground">{info.site}</span></div>
+        {!!st.failed?.length && (
+          <div role="alert" className="mb-4 rounded-md border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3 text-sm">
+            <div className="font-medium text-danger">{st.failed.length} {L("entries not sent to the server", "data belum terkirim ke server")}</div>
+            <ul className="mt-1 space-y-1">
+              {st.failed.slice(0, 5).map(f => (
+                <li key={f.id}><span className="font-medium">{f.duplicate ? L("Duplicate data", "Data ganda") : L("Rejected", "Ditolak")}: {f.title}.</span> {f.detail}{f.duplicate && f.tbl === "progress" && info.can_write && <button type="button" className="ml-2 font-medium underline" onClick={() => setCompareId(f.id)}>{L("Compare", "Bandingkan")}</button>}</li>
+              ))}
+            </ul>
+            <div className="mt-1 text-muted-foreground">{L("Duplicates happen when another phone has already sent the same data. Tap Compare, or open the entry to fix or delete it.", "Data ganda bisa terjadi bila HP lain sudah mengirim data yang sama. Tekan Bandingkan, atau buka datanya lalu perbaiki atau hapus.")}</div>
+          </div>
+        )}
+        <ConflictCompare id={compareId} onClose={() => setCompareId(null)} />
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }} data-tab={tab} id="view">
             {tab === "progress" ? <ProgressForm info={info} tick={`${st.last}-${st.pending}`} />
@@ -226,18 +242,18 @@ function Main({ info, sites, onSwitch, onPortalLogout, onLogout }: { info: Info;
 
 
       <CommandDialog open={pal} onOpenChange={setPal}>
-        <CommandInput placeholder="Cari tab atau perintah…" />
+        <CommandInput placeholder={L("Search tabs or commands…", "Cari tab atau perintah…")} />
         <CommandList>
-          <CommandEmpty>Tidak ada hasil.</CommandEmpty>
+          <CommandEmpty>{L("No results.", "Tidak ada hasil.")}</CommandEmpty>
           {groups.map(([g, items]) => (
             <CommandGroup key={g} heading={g}>
-              {items.map(t => <CommandItem key={t.key} value={`${t.label} ${g}`} onSelect={() => go(t.key)}><Ico name={t.icon} />{t.label}{t.key === tab && <span className="ml-auto text-xs text-muted-foreground">dibuka</span>}</CommandItem>)}
+              {items.map(t => <CommandItem key={t.key} value={`${t.label} ${g}`} onSelect={() => go(t.key)}><Ico name={t.icon} />{t.label}{t.key === tab && <span className="ml-auto text-xs text-muted-foreground">{L("open", "dibuka")}</span>}</CommandItem>)}
             </CommandGroup>
           ))}
-          <CommandGroup heading="Aksi">
-            {!info.guest && <CommandItem value="sync sekarang" onSelect={() => { core().then(c => c.S.syncNow()); setPal(false); }}><RefreshCw />Sync sekarang</CommandItem>}
-            <CommandItem value="ganti tema gelap terang" onSelect={() => { toggleTheme(); setPal(false); }}><Moon />Ganti tema</CommandItem>
-            <CommandItem value="keluar logout" onSelect={() => { setPal(false); logout(); }}><LogOut />Keluar</CommandItem>
+          <CommandGroup heading={L("Actions", "Aksi")}>
+            {!info.guest && <CommandItem value="sync sekarang" onSelect={() => { core().then(c => c.S.syncNow()); setPal(false); }}><RefreshCw />{L("Sync now", "Sync sekarang")}</CommandItem>}
+            <CommandItem value="ganti tema gelap terang" onSelect={() => { toggleTheme(); setPal(false); }}><Moon />{L("Change theme", "Ganti tema")}</CommandItem>
+            <CommandItem value="keluar logout" onSelect={() => { setPal(false); logout(); }}><LogOut />{L("Sign out", "Keluar")}</CommandItem>
           </CommandGroup>
         </CommandList>
       </CommandDialog>

@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { L } from "@/lib/core/lang.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { core, canForm, type Info } from "@/lib/boot";
 import { takeEditing, FORM_OF } from "@/lib/editing";
@@ -90,41 +91,41 @@ export function SampleForm({ info, tick }: { info: Info; tick?: string }) {
     if (v.errors.length) return;
     if (v.warns.length && !force) return;
     await D.saveRecord("samples", r);
-    sUi.hole = r.hole_id; toast("Tersimpan di perangkat"); S.syncSoon(); await reset();
+    sUi.hole = r.hole_id; toast(L("Saved on this device", "Tersimpan di perangkat")); S.syncSoon(); await reset();
   }
   async function remove() {
-    if (!await ask("Hapus sampel ini?", { title: "Hapus data?", ok: "Hapus", danger: true })) return;
+    if (!await ask(L("Delete this sample?", "Hapus sampel ini?"), { title: L("Delete data?", "Hapus data?"), ok: L("Delete", "Hapus"), danger: true })) return;
     const { D, S } = await core();
     await D.saveRecord("samples", { ...build(), is_deleted: true });
-    toast("Dihapus"); S.syncSoon(); await reset();
+    toast(L("Deleted", "Dihapus")); S.syncSoon(); await reset();
   }
 
   async function split() {
     const { D, V, S } = await core();
     const r = build(), step = num(f.step), m = /^(.*?)(\d+)$/.exec(r.sample_no || "");
     const errs: string[] = [];
-    if (!step || step <= 0) errs.push('Isi "Pecah per (m)".');
-    if (!m) errs.push("Nomor sampel harus berakhir angka agar bisa dilanjutkan (mis. CDSM-0001).");
-    if (r.from_m == null || r.to_m == null || r.to_m <= r.from_m) errs.push("Isi Dari dan Sampai yang valid.");
+    if (!step || step <= 0) errs.push(L('Fill in "Split every (m)".', 'Isi L("Split every (m)", "Pecah per (m)").'));
+    if (!m) errs.push(L("The sample number must end in digits so it can be continued (e.g. CDSM-0001).", "Nomor sampel harus berakhir angka agar bisa dilanjutkan (mis. CDSM-0001)."));
+    if (r.from_m == null || r.to_m == null || r.to_m <= r.from_m) errs.push(L("Enter valid From and To values.", "Isi Dari dan Sampai yang valid."));
     if (errs.length) { setErrors(errs); setWarns([]); return; }
     const recs: any[] = []; let a = r.from_m, n = Number(m![2]);
     while (a < r.to_m - 1e-9) {
       const b = Math.min(rnd(a + step!), r.to_m);
       recs.push({ ...r, id: crypto.randomUUID(), sample_no: m![1] + String(n++).padStart(m![2].length, "0"), from_m: rnd(a), to_m: b }); a = b;
     }
-    if (recs.length > 500) { setErrors(["Maksimal 500 sampel sekali pecah."]); setWarns([]); return; }
+    if (recs.length > 500) { setErrors([L("Maximum 500 samples per split.", "Maksimal 500 sampel sekali pecah.")]); setWarns([]); return; }
     const pool = [...d.all], errors: string[] = [], warnsAll: string[] = [];
     for (const x of recs) { const v = V.validateSample(x, ctx(x, pool)); errors.push(...v.errors.map((e: string) => `${x.sample_no}: ${e}`)); warnsAll.push(...v.warns); pool.push(x); }
-    setErrors(errors.slice(0, 5).concat(errors.length > 5 ? [`… dan ${errors.length - 5} error lain`] : [])); setWarns([...new Set(warnsAll)]);
+    setErrors(errors.slice(0, 5).concat(errors.length > 5 ? [L(`… and ${errors.length - 5} more errors`, `… dan ${errors.length - 5} error lain`)] : [])); setWarns([...new Set(warnsAll)]);
     if (errors.length) return;
-    if (!await ask(`Simpan ${recs.length} sampel: ${recs[0].sample_no} … ${recs[recs.length - 1].sample_no} (${r.from_m}–${r.to_m} m, per ${step} m)?`, { title: "Konfirmasi", ok: "Simpan" })) return;
+    if (!await ask(L(`Save ${recs.length} samples: ${recs[0].sample_no} … ${recs[recs.length - 1].sample_no} (${r.from_m}–${r.to_m} m, every ${step} m)?`, `Simpan ${recs.length} sampel: ${recs[0].sample_no} … ${recs[recs.length - 1].sample_no} (${r.from_m}–${r.to_m} m, per ${step} m)?`), { title: L("Confirm", "Konfirmasi"), ok: L("Save", "Simpan") })) return;
     await D.saveMany("samples", recs);
-    sUi.hole = r.hole_id; toast(`${recs.length} sampel tersimpan di perangkat`); S.syncSoon(); await reset();
+    sUi.hole = r.hole_id; toast(L(`${recs.length} samples saved on this device`, `${recs.length} sampel tersimpan di perangkat`)); S.syncSoon(); await reset();
   }
 
   async function setStatus(st: string) {
     const ids = [...sUi.sel].filter(id => d.all.some(x => x.id === id));
-    if (!ids.length) return toast("Centang sampel dulu.", "err");
+    if (!ids.length) return toast(L("Tick some samples first.", "Centang sampel dulu."), "err");
     const { D, S } = await core();
     const recs = ids.map(id => {
       const x = d.all.find(y => y.id === id), n = { ...x, status: st };
@@ -132,10 +133,10 @@ export function SampleForm({ info, tick }: { info: Info; tick?: string }) {
       if (st === "PENDING") n.sent_date = null;
       return n;
     });
-    await D.saveMany("samples", recs); sUi.sel.clear(); toast(`${recs.length} sampel diperbarui`); S.syncSoon(); await load(); bump(x => x + 1);
+    await D.saveMany("samples", recs); sUi.sel.clear(); toast(L(`${recs.length} samples updated`, `${recs.length} sampel diperbarui`)); S.syncSoon(); await load(); bump(x => x + 1);
   }
 
-  if (!ready) return <div className="text-sm text-muted-foreground" aria-busy>Memuat…</div>;
+  if (!ready) return <div className="text-sm text-muted-foreground" aria-busy>{L("Loading…", "Memuat…")}</div>;
   const holes = [...new Set([...d.collars.map(c => c.hole_id), ...d.prog.map(p => p.hole_id)])].sort();
   const can = (c: string) => d.stats.some((x: any) => x.code === c);
 
@@ -143,27 +144,27 @@ export function SampleForm({ info, tick }: { info: Info; tick?: string }) {
     <div className="enter flex flex-col gap-5">
       <form onSubmit={e => { e.preventDefault(); save(); }} autoComplete="off" id="f" style={{ ["--i" as string]: 0 }}>
         <Card>
-          <CardTitle>{isEdit ? "Edit" : "Register"} sampel</CardTitle>
+          <CardTitle>{isEdit ? "Edit" : "Register"} {L("sample", "sampel")}</CardTitle>
           <Field label="Hole ID">
             <MaskedInput name="hole_id" mask={maskHoleId} list="sholes" required autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="WKM-DD-0004" value={f.hole_id}
               onValueChange={v => set("hole_id", v)}
               onBlur={() => { sUi.hole = hid; if (!isEdit && f.from_m === "") set("from_m", String(lastTo(d.all, hid) || "")); }} />
             <datalist id="sholes">{holes.map(h => <option key={h} value={h} />)}</datalist>
           </Field>
-          <div id="sinfo" className="-mt-2 min-h-4 text-xs text-muted-foreground">{hid ? `Dibor sampai ${c0.deepest ?? "-"} m · sampel terdaftar ${mine.length}${mine.length ? ` (sampai ${lastTo(d.all, hid)} m)` : ""}` : ""}</div>
-          <Field label="Nomor sampel"><Input name="sample_no" required autoCapitalize="characters" value={f.sample_no} onChange={e => set("sample_no", e.target.value)} /></Field>
+          <div id="sinfo" className="-mt-2 min-h-4 text-xs text-muted-foreground">{hid ? L(`Drilled to ${c0.deepest ?? "-"} m · samples registered ${mine.length}${mine.length ? ` (to ${lastTo(d.all, hid)} m)` : ""}`, `Dibor sampai ${c0.deepest ?? "-"} m · sampel terdaftar ${mine.length}${mine.length ? ` (sampai ${lastTo(d.all, hid)} m)` : ""}`) : ""}</div>
+          <Field label={L("Sample number", "Nomor sampel")}><Input name="sample_no" required autoCapitalize="characters" value={f.sample_no} onChange={e => set("sample_no", e.target.value)} /></Field>
           <div className="grid grid-cols-3 gap-3">
-            <Field label="Dari (m)"><Input name="from_m" type="number" step="0.01" inputMode="decimal" required value={f.from_m} onChange={e => set("from_m", e.target.value)} /></Field>
-            <Field label="Sampai (m)"><Input name="to_m" type="number" step="0.01" inputMode="decimal" required value={f.to_m} onChange={e => set("to_m", e.target.value)} /></Field>
-            <Field label="Panjang"><Input name="len" readOnly value={String(len)} /></Field>
+            <Field label={L("From (m)", "Dari (m)")}><Input name="from_m" type="number" step="0.01" inputMode="decimal" required value={f.from_m} onChange={e => set("from_m", e.target.value)} /></Field>
+            <Field label={L("To (m)", "Sampai (m)")}><Input name="to_m" type="number" step="0.01" inputMode="decimal" required value={f.to_m} onChange={e => set("to_m", e.target.value)} /></Field>
+            <Field label={L("Length", "Panjang")}><Input name="len" readOnly value={String(len)} /></Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Tipe"><Select name="sample_type" value={f.sample_type} onChange={e => set("sample_type", e.target.value)}>{d.types.map((t: any) => <option key={t.code} value={t.code}>{t.label}</option>)}{f.sample_type && !d.types.some((t: any) => t.code === f.sample_type) && <option value={f.sample_type}>{f.sample_type}</option>}</Select></Field>
+            <Field label={L("Type", "Tipe")}><Select name="sample_type" value={f.sample_type} onChange={e => set("sample_type", e.target.value)}>{d.types.map((t: any) => <option key={t.code} value={t.code}>{t.label}</option>)}{f.sample_type && !d.types.some((t: any) => t.code === f.sample_type) && <option value={f.sample_type}>{f.sample_type}</option>}</Select></Field>
             <Field label="Status"><Select name="status" value={f.status} onChange={e => set("status", e.target.value)}>{d.stats.map((t: any) => <option key={t.code} value={t.code}>{t.label}</option>)}{f.status && !d.stats.some((t: any) => t.code === f.status) && <option value={f.status}>{f.status}</option>}</Select></Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Tanggal ambil"><Input name="sampled_date" type="date" value={f.sampled_date} onChange={e => set("sampled_date", e.target.value)} /></Field>
-            <Field label="Tanggal kirim"><Input name="sent_date" type="date" value={f.sent_date} onChange={e => set("sent_date", e.target.value)} /></Field>
+            <Field label={L("Sampled date", "Tanggal ambil")}><Input name="sampled_date" type="date" value={f.sampled_date} onChange={e => set("sampled_date", e.target.value)} /></Field>
+            <Field label={L("Sent date", "Tanggal kirim")}><Input name="sent_date" type="date" value={f.sent_date} onChange={e => set("sent_date", e.target.value)} /></Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Lab"><Input name="lab" value={f.lab} onChange={e => set("lab", e.target.value)} /></Field>
@@ -172,8 +173,8 @@ export function SampleForm({ info, tick }: { info: Info; tick?: string }) {
           <Field label="Remarks"><Textarea name="remarks" rows={2} value={f.remarks} onChange={e => set("remarks", e.target.value)} /></Field>
           {!isEdit && (
             <>
-              <Field label="Pecah per (m)" hint="Isi Dari dan Sampai, lalu Pecah per. Nomor berlanjut dari nomor di atas (harus berakhir angka). Potongan terakhir boleh lebih pendek."><Input name="step" type="number" step="0.01" min="0.05" inputMode="decimal" placeholder="mis. 1" value={f.step} onChange={e => set("step", e.target.value)} /></Field>
-              <Button type="button" variant="outline" className="w-fit" onClick={split} id="b-split">Simpan sebagai banyak sampel</Button>
+              <Field label={L("Split every (m)", "Pecah per (m)")} hint={L("Fill in From and To, then Split every. Numbers continue from the one above (must end in digits). The last piece may be shorter.", "Isi Dari dan Sampai, lalu Pecah per. Nomor berlanjut dari nomor di atas (harus berakhir angka). Potongan terakhir boleh lebih pendek.")}><Input name="step" type="number" step="0.01" min="0.05" inputMode="decimal" placeholder="mis. 1" value={f.step} onChange={e => set("step", e.target.value)} /></Field>
+              <Button type="button" variant="outline" className="w-fit" onClick={split} id="b-split">{L("Save as multiple samples", "Simpan sebagai banyak sampel")}</Button>
             </>
           )}
           <Msgs errors={errors} warns={warns} />
@@ -182,18 +183,18 @@ export function SampleForm({ info, tick }: { info: Info; tick?: string }) {
       </form>
 
       <Card id="slist" style={{ ["--i" as string]: 1 }}>
-        <CardTitle>Ubah status terpilih</CardTitle>
-        <p className="text-sm text-muted-foreground">Centang sampel di daftar. <Button type="button" variant="outline" size="sm" id="s-all" onClick={() => { shownRef.current.forEach(x => sUi.sel.add(x.id)); bump(x => x + 1); }}>Pilih semua yang tampil</Button> <Button type="button" variant="outline" size="sm" id="s-none" onClick={() => { sUi.sel.clear(); bump(x => x + 1); }}>Kosongkan</Button> · terpilih <b id="s-n">{sUi.sel.size}</b></p>
-        <Field label="Tanggal kirim"><Input type="date" name="b_date" value={bulk.date} onChange={e => setBulk(b => ({ ...b, date: e.target.value }))} /></Field>
+        <CardTitle>{L("Change status of selected", "Ubah status terpilih")}</CardTitle>
+        <p className="text-sm text-muted-foreground">{L("Tick samples in the list.", "Centang sampel di daftar.")} <Button type="button" variant="outline" size="sm" id="s-all" onClick={() => { shownRef.current.forEach(x => sUi.sel.add(x.id)); bump(x => x + 1); }}>{L("Select all shown", "Pilih semua yang tampil")}</Button> <Button type="button" variant="outline" size="sm" id="s-none" onClick={() => { sUi.sel.clear(); bump(x => x + 1); }}>Kosongkan</Button> · terpilih <b id="s-n">{sUi.sel.size}</b></p>
+        <Field label={L("Sent date", "Tanggal kirim")}><Input type="date" name="b_date" value={bulk.date} onChange={e => setBulk(b => ({ ...b, date: e.target.value }))} /></Field>
         <div className="grid grid-cols-2 gap-3"><Field label="Lab"><Input id="b-lab" value={bulk.lab} onChange={e => setBulk(b => ({ ...b, lab: e.target.value }))} /></Field><Field label="Batch"><Input id="b-batch" value={bulk.batch} onChange={e => setBulk(b => ({ ...b, batch: e.target.value }))} /></Field></div>
         <div className="flex flex-wrap gap-3">
-          {can("SENT") && <Button type="button" onClick={() => setStatus("SENT")} data-set="SENT">Tandai terkirim ke lab</Button>}
-          {can("ANALYZED") && <Button type="button" variant="outline" onClick={() => setStatus("ANALYZED")} data-set="ANALYZED">Tandai sudah dianalisis</Button>}
-          {can("PENDING") && <Button type="button" variant="outline" onClick={() => setStatus("PENDING")} data-set="PENDING">Kembalikan ke belum dikirim</Button>}
+          {can("SENT") && <Button type="button" onClick={() => setStatus("SENT")} data-set="SENT">{L("Mark as sent to lab", "Tandai terkirim ke lab")}</Button>}
+          {can("ANALYZED") && <Button type="button" variant="outline" onClick={() => setStatus("ANALYZED")} data-set="ANALYZED">{L("Mark as analysed", "Tandai sudah dianalisis")}</Button>}
+          {can("PENDING") && <Button type="button" variant="outline" onClick={() => setStatus("PENDING")} data-set="PENDING">{L("Return to not sent", "Kembalikan ke belum dikirim")}</Button>}
         </div>
       </Card>
 
-      <RecordList id="f:samples" title="Daftar sampel" rows={d.rows} cols={d.cols} sort={{ k: "hole_id", dir: 1 }}
+      <RecordList id="f:samples" title={L("Sample list", "Daftar sampel")} rows={d.rows} cols={d.cols} sort={{ k: "hole_id", dir: 1 }}
         onShown={r => { shownRef.current = r; }}
         select={{ set: sUi.sel, id: r => r.id, onChange: () => bump(x => x + 1) }}
         onOpen={r => { const x = d.all.find(y => y.id === r.id); if (x) { setRec(x); setF(toForm(x)); setErrors([]); setWarns([]); window.scrollTo({ top: 0, behavior: "smooth" }); } }}

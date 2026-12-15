@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { L } from "@/lib/core/lang.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { Camera, Image as ImageIcon } from "lucide-react";
@@ -60,7 +61,7 @@ export function usePhoto() {
       const b: Blob | null = await new Promise(res => cv.toBlob(res, "image/jpeg", 0.8));
       if (!b) throw new Error("x");
       setBlob(b); setUrl(u => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(b); });
-    } catch { toast("Gagal memproses foto", "err"); }
+    } catch { toast(L("Could not process the photo", "Gagal memproses foto"), "err"); }
   }, [toast]);
   const reset = useCallback(() => { setBlob(null); setUrl(null); }, []);
   return { blob, url, pick, reset };
@@ -83,8 +84,8 @@ export function PhotoField({ label, name, ph, rec }: { label: string; name: stri
   return (
     <div className="flex flex-col gap-2"><span className="text-sm font-medium">{label}</span>
       <div className="grid grid-cols-2 gap-3">
-        <label className={fileBtn}><Camera className="size-4" />Ambil foto (kamera)<input id="photo-cam" type="file" accept="image/*" capture="environment" hidden onChange={e => { ph.pick(e.target.files?.[0]); e.target.value = ""; }} /></label>
-        <label className={fileBtn}><ImageIcon className="size-4" />Pilih dari galeri / file<input id="photo" type="file" accept="image/*" hidden onChange={e => { ph.pick(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        <label className={fileBtn}><Camera className="size-4" />{L("Take photo (camera)", "Ambil foto (kamera)")}<input id="photo-cam" type="file" accept="image/*" capture="environment" hidden onChange={e => { ph.pick(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        <label className={fileBtn}><ImageIcon className="size-4" />{L("Choose from gallery / file", "Pilih dari galeri / file")}<input id="photo" type="file" accept="image/*" hidden onChange={e => { ph.pick(e.target.files?.[0]); e.target.value = ""; }} /></label>
       </div>
       <div className="text-xs text-muted-foreground" id="pname">{name}</div>
       {shown && <motion.img initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} src={shown} alt={label} className="max-h-48 w-fit rounded-lg border object-cover" />}
@@ -96,11 +97,11 @@ export function PhotoField({ label, name, ph, rec }: { label: string; name: stri
 export function FormActions({ isEdit, onCancel, onDelete, warnMode, onForce }: { isEdit: boolean; onCancel: () => void; onDelete: () => void; warnMode?: boolean; onForce?: () => void }) {
   return (
     <div className="flex flex-wrap gap-3">
-      {warnMode ? <button type="button" onClick={onForce} id="b-force" className="inline-flex h-[var(--control-h-lg)] flex-1 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground">Tetap simpan</button>
-        : <button type="submit" id="b-save" className="inline-flex h-[var(--control-h-lg)] flex-1 items-center justify-center rounded-md bg-gradient-to-b from-[color-mix(in_srgb,var(--primary)_86%,#fff)] to-primary px-6 text-base font-medium text-primary-foreground shadow-sm transition active:scale-[.985]">Simpan</button>}
+      {warnMode ? <button type="button" onClick={onForce} id="b-force" className="inline-flex h-[var(--control-h-lg)] flex-1 items-center justify-center rounded-md bg-primary px-6 text-base font-medium text-primary-foreground">{L("Save anyway", "Tetap simpan")}</button>
+        : <button type="submit" id="b-save" className="inline-flex h-[var(--control-h-lg)] flex-1 items-center justify-center rounded-md bg-gradient-to-b from-[color-mix(in_srgb,var(--primary)_86%,#fff)] to-primary px-6 text-base font-medium text-primary-foreground shadow-sm transition active:scale-[.985]">{L("Save", "Simpan")}</button>}
       {isEdit && <>
-        <button type="button" onClick={onCancel} id="b-cancel" className="inline-flex h-[var(--control-h-lg)] items-center rounded-md border border-input bg-card px-5 text-base font-medium">Batal</button>
-        <button type="button" onClick={onDelete} id="b-del" className="inline-flex h-[var(--control-h-lg)] items-center rounded-md bg-destructive px-5 text-base font-medium text-destructive-foreground">Hapus</button>
+        <button type="button" onClick={onCancel} id="b-cancel" className="inline-flex h-[var(--control-h-lg)] items-center rounded-md border border-input bg-card px-5 text-base font-medium">{L("Cancel", "Batal")}</button>
+        <button type="button" onClick={onDelete} id="b-del" className="inline-flex h-[var(--control-h-lg)] items-center rounded-md bg-destructive px-5 text-base font-medium text-destructive-foreground">{L("Delete", "Hapus")}</button>
       </>}
     </div>
   );
