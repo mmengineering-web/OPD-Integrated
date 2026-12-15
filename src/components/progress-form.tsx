@@ -152,7 +152,8 @@ export function ProgressForm({ info, tick }: { info: Info; tick?: string }) {
     setErrors(v.errors); setWarns(v.warns);
     if (v.errors.length) return;
     if (v.warns.length && !force) return;            // second tap on L("Save anyway", "Tetap simpan") confirms
-    const nm = photoName;
+    // record id in the name: two phones with the same hole and interval must not overwrite each other's photo
+    const nm = `${photoName}_${r.id.slice(0, 8)}`;
     if (photo) { r.photo_path = `core/${nm}.jpg`; await D.db.photos.put({ id: r.id, blob: photo, uploaded: false }); }
     else if (r.photo_path && r.photo_path !== `core/${nm}.jpg`) {
       const ph = await D.db.photos.get(r.id);
@@ -270,7 +271,7 @@ export function ProgressForm({ info, tick }: { info: Info; tick?: string }) {
               <label className="inline-flex h-[var(--control-h)] cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-card text-sm font-medium shadow-xs transition-colors hover:bg-accent"><Camera className="size-4" />{L("Take photo (camera)", "Ambil foto (kamera)")}<input id="photo-cam" type="file" accept="image/*" capture="environment" hidden onChange={e => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} /></label>
               <label className="inline-flex h-[var(--control-h)] cursor-pointer items-center justify-center gap-2 rounded-md border border-input bg-card text-sm font-medium shadow-xs transition-colors hover:bg-accent"><ImageIcon className="size-4" />{L("Choose from gallery / file", "Pilih dari galeri / file")}<input id="photo" type="file" accept="image/*" hidden onChange={e => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} /></label>
             </div>
-            <div className="text-xs text-muted-foreground" id="pname">{photoName ? L(`Automatic file name: ${photoName}.jpg`, `Nama file otomatis: ${photoName}.jpg`) : L("Automatic file name: fill in Hole ID, From and To first (HoleID_from_to).", "Nama file otomatis: isi Hole ID, Dari dan Sampai dulu (HoleID_dari_sampai).")}</div>
+            <div className="text-xs text-muted-foreground" id="pname">{photoName ? L(`Automatic file name: ${photoName}_<ID>.jpg`, `Nama file otomatis: ${photoName}_<ID>.jpg`) : L("Automatic file name: fill in Hole ID, From and To first (HoleID_from_to).", "Nama file otomatis: isi Hole ID, Dari dan Sampai dulu (HoleID_dari_sampai).")}</div>
             {photoUrl && <motion.img initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} src={photoUrl} alt={L("Core photo preview", "Pratinjau foto core")} className="max-h-48 w-fit rounded-lg border object-cover" />}
             {!photoUrl && rec?.photo_path && <div className="text-xs text-muted-foreground">Foto tersimpan: {rec.photo_path.split("/").pop()}</div>}
           </div>
