@@ -47,6 +47,7 @@ await seen("Budi");
 await page.getByRole("tab", { name: "Locations", exact: true }).click(); await page.waitForTimeout(600);
 await page.fill("input[name=location_code]", "BLK-1"); await page.fill("input[name=name]", "Block 1"); await page.selectOption("select[name=kind]", "pit"); await save();
 await seen("BLK-1");
+await page.fill("input[name=location_code]", "STK-1"); await page.fill("input[name=name]", "Stockpile 1"); await page.selectOption("select[name=kind]", "stockpile"); await save(); await seen("STK-1"); await page.waitForTimeout(500);
 await page.getByRole("tab", { name: "Truck types", exact: true }).click(); await page.waitForTimeout(600);
 await page.fill("input[name=code]", "HD"); await page.fill("input[name=label]", "HD 8x4"); await save(); await seen("HD 8x4"); await page.waitForTimeout(600);
 await page.getByRole("tab", { name: "Units", exact: true }).click(); await page.waitForTimeout(600);
@@ -60,6 +61,11 @@ await page.getByRole("tab", { name: "Others", exact: true }).click(); await page
 const times = page.locator("input[type=time]"); await times.first().fill("06:00");
 await page.locator("input[type=number][step='0.25']").first().fill("12");
 await page.getByRole("button", { name: "Save", exact: true }).click();
+
+// truck factor HD x limonite = 20 per trip
+await page.getByRole("tab", { name: "Others", exact: true }).click(); await page.getByRole("tab", { name: "Truck factors", exact: true }).click(); await page.waitForTimeout(600);
+await page.selectOption("select[name=truck_type]", "HD"); await page.selectOption("select[name=material_code]", "limonite"); await page.fill("input[name=factor]", "20");
+await page.fill("input[name=valid_from]", new Date().toLocaleDateString("sv")); await save(); await seen("limonite"); await page.waitForTimeout(500);
 
 // ---- F01 unit shift
 await page.locator('[data-t="unit"]').first().click();
@@ -104,6 +110,53 @@ await page.selectOption("select[name=shift_code]", "DAY"); await page.selectOpti
 await page.selectOption("select[name=foreman_id]", { label: "Budi" }); await page.selectOption("select[name=asset_code]", "DT-01"); await page.click("#b-save");
 await page.waitForSelector("#msgs");
 ok(/already has a record/.test(await page.textContent("#msgs")), "second record for the same unit, date and shift is refused");
+
+// ---- F03 trips (one row per trip)
+await page.locator('[data-t="trips"]').first().click(); await page.waitForSelector("#f-trip");
+await page.waitForTimeout(500);
+{ const v = await page.locator("select[name=truck_shift_id] option").evaluateAll(o => o.map(x => [x.value, x.textContent])); ok(v.length === 2 && /DT-01/.test(v[1][1]), "truck list has the DT-01 shift of today"); await page.selectOption("select[name=truck_shift_id]", v[1][0]); }
+await page.selectOption("select[name=source_location]", "BLK-1"); await page.selectOption("select[name=dest_location]", "STK-1");
+await page.selectOption("select[name=material_code]", "overburden"); await page.click("#b-save");
+await page.waitForSelector("#msgs");
+ok(/No truck factor/.test(await page.textContent("#msgs")), "a material without a truck factor is refused with a clear message");
+await page.selectOption("select[name=material_code]", "limonite"); await page.click("#b-save");
+ok(await page.locator("select[name=grade_class]").evaluate(e => !e.validity.valid), "ore without a grade class is refused (field is required)");
+await page.selectOption("select[name=grade_class]", "LGO");
+ok(await page.locator("select[name=dest_location] option[value=BLK-1]").evaluate(e => e.disabled), "To list greys out the place chosen as From");
+await page.selectOption("select[name=dest_location]", "STK-1");
+await page.fill("input[name=time]", "10:00");
+ok(/20/.test(await page.textContent("#trip-live")), "live strip shows the factor 20 and 20 t");
+await page.click("#b-save");
+await page.waitForSelector("#prod-day");
+await page.waitForTimeout(400);
+ok(/limonite/.test(await page.textContent("#prod-day")) && /20 t/.test(await page.textContent("#prod-day")), "production table: 1 trip of limonite = 20 t");
+// the route stays for the next trip: just press Add trip again
+await page.fill("input[name=time]", "10:15"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/40 t/.test(await page.textContent("#prod-day")), "second trip adds up to 40 t (route was kept)");
+// outside the shift: saved, with a warning that stays on screen
+await page.fill("input[name=time]", "23:00"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/outside the truck's shift/.test(await page.textContent("#msgs")), "trip outside the shift: saved with a visible warning");
+ok(/Saved, but check this: The trip time is outside/.test(await page.textContent("#toasts")), "the save pop-up itself is a warning, not a plain Saved");
+ok(/60 t/.test(await page.textContent("#prod-day")), "that trip still counted (60 t)");
+// recalculation: raise the factor to 25 in Settings, then recalculate the old trips
+await page.locator('[data-t="settings"]').first().click(); await page.waitForTimeout(600);
+await page.locator("tbody tr", { hasText: "limonite" }).first().click(); await page.waitForTimeout(300);
+await page.fill("input[name=factor]", "25"); await save(); await page.waitForTimeout(600);
+await page.locator('[data-t="trips"]').first().click(); await page.waitForSelector("#b-recalc"); await page.waitForTimeout(400);
+await page.click("#b-recalc"); await page.waitForTimeout(400);
+await page.getByRole("button", { name: "Recalculate", exact: true }).last().click(); await page.waitForTimeout(800);
+ok(/75 t/.test(await page.textContent("#prod-day")), "recalculation moves the 3 old trips to factor 25 (75 t)");
+// a truck with no hauling time in its F02 log: saved with a warning
+await page.locator('[data-t="unit"]').first().click(); await page.waitForSelector("#f-unit");
+await page.selectOption("select[name=shift_code]", "DAY"); await page.selectOption("select[name=contractor_code]", "K1");
+await page.selectOption("select[name=foreman_id]", { label: "Budi" }); await page.selectOption("select[name=asset_code]", "DT-02"); await page.click("#b-save");
+await page.waitForSelector("#f-time");
+await page.locator('[data-t="trips"]').first().click(); await page.waitForSelector("#f-trip"); await page.waitForTimeout(500);
+{ const v = await page.locator("select[name=truck_shift_id] option").evaluateAll(o => o.map(x => [x.value, x.textContent])); const d2 = v.find(x => /DT-02/.test(x[1])); await page.selectOption("select[name=truck_shift_id]", d2[0]); }
+await page.selectOption("select[name=source_location]", "BLK-1"); await page.selectOption("select[name=dest_location]", "STK-1"); await page.selectOption("select[name=material_code]", "limonite"); await page.selectOption("select[name=grade_class]", "LGO");
+await page.fill("input[name=time]", "10:00"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/no hauling time/.test(await page.textContent("#msgs")), "truck with no hauling time in F02: saved with a visible warning");
+ok(/Saved, but check this: This truck has no hauling time/.test(await page.textContent("#toasts")), "no-hauling warning also shows in the save pop-up");
 
 // language switch to Indonesian
 await page.click("#b-lang"); await page.waitForLoadState("load"); await page.waitForSelector("#local-strip");
