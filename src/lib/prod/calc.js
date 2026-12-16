@@ -1,0 +1,191 @@
+// Production engine: pure functions, no browser APIs, no site names.
+// The same maths runs in the forms (live figures), in the tests and, later, in the server function that freezes a day.
+// Units: ore in wet tonnes, overburden in BCM, time in hours. Every site uses this file unchanged.
+//
+// Time categories of an activity code:  E effective   D delay (available, not producing)   B breakdown   X not scheduled
+//   S  = shift hours - X
+//   PA = (S - B) / S        MA = E / (E + B)        UA = E / (E + D)        EU = E / (E + D + B)
+// Group figures use SUMMED hours, never an average of unit percentages.
+
+export const CATEGORIES = ['E', 'D', 'B', 'X'];
+export const HOUR_METER_TOLERANCE = 0.1;     // fraction; the site setting hm_tolerance_pct overrides it
+export const COVERAGE_TOLERANCE = 0.05;      // unlogged time above 5 percent of the shift is flagged
+export const SURVEY_TOLERANCE = 0.05;        // survey against book above 5 percent is flagged
+
+const MS_H = 3600000;
+export const ms = (t) => (typeof t === 'number' ? t : Date.parse(t));
+export const hoursBetween = (a, b) => (ms(b) - ms(a)) / MS_H;
+const r1 = (x) => (x == null ? null : Math.round(x * 10) / 10);
+const r2 = (x) => (x == null ? null : Math.round(x * 100) / 100);
+const r3 = (x) => (x == null ? null : Math.round(x * 1000) / 1000);
+export const pct = (num, den) => (den > 0 ? r1((100 * num) / den) : null);
+
+// ---- hours of one unit shift -------------------------------------------------------------
+
+/** codes: array or Map of activity codes { code, category, engine_on, produces, delay_code }. */
+export const codeMap = (codes) => (codes instanceof Map ? codes : new Map((codes || []).map((c) => [c.code, c])));
+
+/** Hours by category for one unit shift. Deleted segments are ignored. Unknown codes count as unlogged and are reported. */
+export function unitShiftHours(shift, segments, codes) {
+  const cm = codeMap(codes);
+  const out = { shift_h: hoursBetween(shift.shift_start, shift.shift_end), e_h: 0, d_h: 0, b_h: 0, x_h: 0, engine_h: 0, unknown: [] };
+  for (const s of segments || []) {
+    if (s.is_deleted) continue;
+    const c = cm.get(s.activity_code);
+    const h = hoursBetween(s.start_at, s.end_at);
+    if (!c) { out.unknown.push(s.activity_code); continue; }
+    out[`${c.category.toLowerCase()}_h`] += h;
+    if (c.engine_on) out.engine_h += h;
+  }
+  out.logged_h = out.e_h + out.d_h + out.b_h + out.x_h;
+  out.unlogged_h = out.shift_h - out.logged_h;
+  out.hm_delta = shift.hm_start != null && shift.hm_end != null ? shift.hm_end - shift.hm_start : null;
+  return out;
+}
+
+/** PA, MA, UA, EU from hours (one unit shift, or sums of many). */
+export function availability({ shift_h, x_h = 0, e_h, d_h, b_h }) {
+  const s = shift_h - x_h;
+  return { s_h: s, pa: pct(s - b_h, s), ma: pct(e_h, e_h + b_h), ua: pct(e_h, e_h + d_h), eu: pct(e_h, e_h + d_h + b_h) };
+}
+
+/** Group figure over many unit-shift rows: sum the hours first, then apply the formulas. */
+export function groupAvailability(rows) {
+  const t = rows.reduce((a, r) => ({ shift_h: a.shift_h + r.shift_h, x_h: a.x_h + r.x_h, e_h: a.e_h + r.e_h, d_h: a.d_h + r.d_h, b_h: a.b_h + r.b_h, n: a.n + 1 }),
+    { shift_h: 0, x_h: 0, e_h: 0, d_h: 0, b_h: 0, n: 0 });
+  return { ...t, ...availability(t), ewh_per_unit_shift: t.n ? r2(t.e_h / t.n) : null };
+}
+
+// ---- checks on time ----------------------------------------------------------------------
+
+/** Segments of one unit shift that overlap each other, or fall outside the shift window. */
+export function segmentProblems(shift, segments) {
+  const live = (segments || []).filter((s) => !s.is_deleted).map((s) => ({ ...s, a: ms(s.start_at), b: ms(s.end_at) })).sort((x, y) => x.a - y.a);
+  const a0 = ms(shift.shift_start), b0 = ms(shift.shift_end);
+  const out = [];
+  for (let i = 0; i < live.length; i++) {
+    const s = live[i];
+    if (!(s.b > s.a)) out.push({ kind: 'order', id: s.id });
+    if (s.a < a0 || s.b > b0) out.push({ kind: 'outside', id: s.id });
+    if (i > 0 && s.a < live[i - 1].b) out.push({ kind: 'overlap', id: s.id, with: live[i - 1].id });
+  }
+  return out;
+}
+
+/** The earliest free start for the next segment: end of the last one, else the shift start. */
+export function nextStart(shift, segments) {
+  const ends = (segments || []).filter((s) => !s.is_deleted).map((s) => ms(s.end_at));
+  return new Date(ends.length ? Math.max(...ends) : ms(shift.shift_start)).toISOString();
+}
+
+export function checkCoverage(h, tol = COVERAGE_TOLERANCE) {
+  return { unlogged_h: r2(h.unlogged_h), flag: Math.abs(h.unlogged_h) > tol * h.shift_h ? 'WARN' : 'OK' };
+}
+
+export function checkHourMeter(h, tol = HOUR_METER_TOLERANCE) {
+  if (h.hm_delta == null) return { flag: 'NO METER', diff_pct: null };
+  const diff = r1((100 * (h.hm_delta - h.engine_h)) / (h.engine_h || NaN));
+  if (h.engine_h === 0 && h.hm_delta > 0.2) return { flag: 'WARN', diff_pct: null };
+  return { flag: Math.abs(h.hm_delta - h.engine_h) > tol * Math.max(h.engine_h, 0.1) ? 'WARN' : 'OK', diff_pct: Number.isFinite(diff) ? diff : null };
+}
+
+// ---- trips and production ----------------------------------------------------------------
+
+/** Factor valid on a date: the row with the latest valid_from that is not after the date. null when none. */
+export function factorFor(factors, truckType, material, date) {
+  const rows = (factors || []).filter((f) => f.truck_type === truckType && f.material_code === material && f.valid_from <= date).sort((a, b) => (a.valid_from < b.valid_from ? 1 : -1));
+  return rows.length ? Number(rows[0].factor) : null;
+}
+export const tripQty = (trips, factor) => (factor == null ? null : r3(trips * factor));
+
+/** Production per day, pit, material and class from trip rows (qty = trips x factor_used). */
+export function productionDay(trips, pitOf = () => '') {
+  const m = new Map();
+  for (const t of trips) {
+    if (t.is_deleted) continue;
+    const k = [t.work_date, t.contractor_code, pitOf(t.source_location) || '', t.material_code, t.grade_class || ''].join('|');
+    const r = m.get(k) || { work_date: t.work_date, contractor_code: t.contractor_code, pit_code: pitOf(t.source_location) || '', material_code: t.material_code, grade_class: t.grade_class || '', trips: 0, qty: 0, qty_dry: 0, dry_known: false };
+    r.trips += t.trips; r.qty = r3(r.qty + (t.qty ?? tripQty(t.trips, t.factor_used) ?? 0));
+    if (t.moisture_pct != null) { r.qty_dry = r3(r.qty_dry + (t.qty ?? 0) * (1 - t.moisture_pct / 100)); r.dry_known = true; }
+    m.set(k, r);
+  }
+  return [...m.values()].map((r) => ({ ...r, qty_dry: r.dry_known ? r.qty_dry : null }));
+}
+
+/** Trip against the truck's own log: hauling hours must exist, and no trip window may sit inside a breakdown segment. */
+export function checkTripVsLog(trip, segments, codes) {
+  const cm = codeMap(codes);
+  let haul = 0, bd = 0;
+  const w = trip.first_at && trip.last_at ? [ms(trip.first_at), ms(trip.last_at)] : null;
+  for (const s of segments || []) {
+    if (s.is_deleted) continue;
+    const c = cm.get(s.activity_code);
+    if (!c) continue;
+    if (c.produces === 'haul') haul += hoursBetween(s.start_at, s.end_at);
+    if (c.category === 'B' && w && ms(s.start_at) <= w[1] && ms(s.end_at) >= w[0]) bd++;
+  }
+  return { logged_haul_h: r2(haul), breakdown_overlaps: bd, flag: haul === 0 || bd > 0 ? 'WARN' : 'OK' };
+}
+
+// ---- stockpile ---------------------------------------------------------------------------
+
+/** Book closing balance per stockpile and class, day by day: opening + in - out. movements = trip rows with grade_class. */
+export function stockBook(openings, trips, isStockpile) {
+  const key = (s, c) => `${s}|${c}`;
+  const days = new Map();
+  for (const t of trips) {
+    if (t.is_deleted || !t.grade_class) continue;
+    const q = t.qty ?? tripQty(t.trips, t.factor_used) ?? 0;
+    if (isStockpile(t.dest_location)) { const k = key(t.dest_location, t.grade_class) + '|' + t.work_date; days.set(k, { ...(days.get(k) || { in_t: 0, out_t: 0 }), in_t: (days.get(k)?.in_t || 0) + q, out_t: days.get(k)?.out_t || 0 }); }
+    if (isStockpile(t.source_location)) { const k = key(t.source_location, t.grade_class) + '|' + t.work_date; days.set(k, { in_t: days.get(k)?.in_t || 0, out_t: (days.get(k)?.out_t || 0) + q }); }
+  }
+  const open = new Map((openings || []).map((o) => [key(o.stockpile_code, o.grade_class), o]));
+  const rows = [...days.entries()].map(([k, v]) => { const [s, c, d] = k.split('|'); return { stockpile_code: s, grade_class: c, work_date: d, in_t: r3(v.in_t), out_t: r3(v.out_t) }; })
+    .filter((r) => { const o = open.get(key(r.stockpile_code, r.grade_class)); return !o || r.work_date > o.as_of_date; })
+    .sort((a, b) => (a.work_date < b.work_date ? -1 : 1));
+  const run = new Map();
+  return rows.map((r) => {
+    const k = key(r.stockpile_code, r.grade_class);
+    const bal = (run.has(k) ? run.get(k) : open.get(k)?.tonnes || 0) + r.in_t - r.out_t;
+    run.set(k, bal);
+    return { ...r, book_closing_t: r3(bal) };
+  });
+}
+
+/** Survey against the last book figure on or before the survey date. */
+export function checkSurvey(survey, book, tol = SURVEY_TOLERANCE, opening) {
+  const prior = book.filter((b) => b.stockpile_code === survey.stockpile_code && b.grade_class === survey.grade_class && b.work_date <= survey.work_date).sort((a, b) => (a.work_date < b.work_date ? 1 : -1))[0];
+  const base = prior ? prior.book_closing_t : opening && opening.as_of_date <= survey.work_date ? opening.tonnes : null;
+  if (base == null) return { book_closing_t: null, diff_pct: null, flag: 'NO BOOK' };
+  return { book_closing_t: base, diff_pct: base > 0 ? r1((100 * (survey.survey_t - base)) / base) : null, flag: base > 0 && Math.abs(survey.survey_t - base) / base > tol ? 'WARN' : 'OK' };
+}
+
+// ---- fuel --------------------------------------------------------------------------------
+
+export const litresPerEngineHour = (litres, engine_h) => (engine_h > 0 ? r1(litres / engine_h) : null);
+
+/** Tank book = last dip + receipts - issues after the dip. */
+export function tankBook(dip, receipts, issues) {
+  const t = ms(dip.dip_at);
+  const rec = receipts.filter((r) => !r.is_deleted && ms(r.received_at) > t).reduce((a, r) => a + r.litres, 0);
+  const iss = issues.filter((r) => !r.is_deleted && ms(r.issued_at) > t).reduce((a, r) => a + r.litres, 0);
+  return { dip_l: dip.litres, received_l: rec, issued_l: iss, book_l: dip.litres + rec - iss };
+}
+
+// ---- plan side (calendar and SPO) --------------------------------------------------------
+
+/** MOHH, planned breakdown, planned delay and planned EWH for one contractor day.
+ *  spo = { shifts_per_day, hours_per_shift, breakdown_hours, slippery_factor, delays: { code: minutes } }
+ *  cal = { day_off, rain_hour, survey_gc_hour, break_fasting_hour, others_hour, dow }   (dow 5 = Friday)
+ *  Same rule as the Excel calendar: EWH plan does NOT subtract "others"; total delay plan does. */
+export function planDay(spo, cal) {
+  if (!spo || cal.day_off) return { mohh: 0, ewh_plan: 0, total_delay_plan: 0, breakdown_hours: 0 };
+  const mohh = spo.shifts_per_day * spo.hours_per_shift;
+  const slippery = cal.rain_hour * (spo.slippery_factor || 0);
+  const skip = new Set(['survey_gc', 'break_fasting', 'others', 'friday_pray']);
+  const spoDelay = Object.entries(spo.delays || {}).filter(([k]) => !skip.has(k)).reduce((a, [, m]) => a + m, 0) / 60 * spo.shifts_per_day;
+  const friday = cal.dow === 5 ? (spo.delays?.friday_pray || 0) / 60 : 0;
+  const ewh = mohh - spo.breakdown_hours - cal.rain_hour - slippery - spoDelay - friday - cal.survey_gc_hour - cal.break_fasting_hour;
+  const delay = cal.rain_hour + slippery + spoDelay + friday + cal.survey_gc_hour + cal.break_fasting_hour + cal.others_hour;
+  return { mohh, ewh_plan: r2(ewh), total_delay_plan: r2(delay), breakdown_hours: spo.breakdown_hours };
+}
