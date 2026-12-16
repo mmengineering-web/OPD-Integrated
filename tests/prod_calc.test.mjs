@@ -1,0 +1,124 @@
+// Unit tests for the production engine (src/lib/prod/calc.js). Run: node tests/prod_calc.test.mjs
+import assert from 'node:assert/strict';
+import * as C from '../src/lib/prod/calc.js';
+
+const codes = [
+  { code: 'HAUL', category: 'E', engine_on: true, produces: 'haul' },
+  { code: 'RAIN', category: 'D', engine_on: false, delay_code: 'rain' },
+  { code: 'BD', category: 'B', engine_on: false },
+  { code: 'OFF', category: 'X', engine_on: false },
+];
+const T = (h) => new Date(Date.UTC(2026, 11, 16) + h * 3600000).toISOString();
+const shift = (a, b, hm = {}) => ({ shift_start: T(a), shift_end: T(b), ...hm });
+const seg = (id, code, a, b) => ({ id, activity_code: code, start_at: T(a), end_at: T(b) });
+
+// Worked example from the design: DT-01 E9 D3 B0, DT-02 E4 D0 B8 (12 h shifts)
+const dt1 = C.unitShiftHours(shift(6, 18), [seg('a', 'HAUL', 6, 15), seg('b', 'RAIN', 15, 18)], codes);
+const dt2 = C.unitShiftHours(shift(6, 18), [seg('c', 'HAUL', 6, 10), seg('d', 'BD', 10, 18)], codes);
+assert.deepEqual([dt1.e_h, dt1.d_h, dt1.b_h], [9, 3, 0]);
+assert.deepEqual([dt2.e_h, dt2.d_h, dt2.b_h], [4, 0, 8]);
+const a1 = C.availability(dt1), a2 = C.availability(dt2);
+assert.deepEqual([a1.pa, a1.ma, a1.ua, a1.eu], [100, 100, 75, 75]);
+assert.deepEqual([a2.pa, a2.ma, a2.ua, a2.eu], [33.3, 33.3, 100, 33.3]);
+const g = C.groupAvailability([dt1, dt2]);
+assert.deepEqual([g.pa, g.ma, g.ua, g.eu], [66.7, 61.9, 81.3, 54.2], 'group uses summed hours');
+assert.notEqual(g.ua, 87.5, 'never the average of unit UA');
+assert.equal(g.ewh_per_unit_shift, 6.5);
+
+// not scheduled time leaves the scheduled base
+const off = C.unitShiftHours(shift(6, 18), [seg('a', 'HAUL', 6, 12), seg('b', 'OFF', 12, 18)], codes);
+assert.equal(C.availability(off).pa, 100);
+assert.equal(C.availability(off).s_h, 6);
+
+// empty shift never divides by zero
+assert.deepEqual([C.availability({ shift_h: 0, x_h: 0, e_h: 0, d_h: 0, b_h: 0 }).pa], [null]);
+
+// unknown codes are reported, not silently counted
+assert.deepEqual(C.unitShiftHours(shift(6, 18), [seg('a', 'NOPE', 6, 7)], codes).unknown, ['NOPE']);
+// deleted segment ignored
+assert.equal(C.unitShiftHours(shift(6, 18), [{ ...seg('a', 'HAUL', 6, 9), is_deleted: true }], codes).e_h, 0);
+
+// segment problems
+const sh = shift(6, 18);
+assert.deepEqual(C.segmentProblems(sh, [seg('a', 'HAUL', 6, 10), seg('b', 'RAIN', 9, 12)]).map((p) => p.kind), ['overlap']);
+assert.deepEqual(C.segmentProblems(sh, [seg('a', 'HAUL', 5, 8)]).map((p) => p.kind), ['outside']);
+assert.deepEqual(C.segmentProblems(sh, [seg('a', 'HAUL', 6, 10), seg('b', 'RAIN', 10, 12)]), [], 'touching segments are fine');
+assert.equal(C.nextStart(sh, [seg('a', 'HAUL', 6, 10)]), T(10));
+assert.equal(C.nextStart(sh, []), T(6));
+
+// coverage flag at 5 percent of the shift
+assert.equal(C.checkCoverage(C.unitShiftHours(sh, [seg('a', 'HAUL', 6, 17)], codes)).flag, 'WARN', '1 h of 12 is 8.3 percent unlogged');
+assert.equal(C.checkCoverage(C.unitShiftHours(sh, [seg('a', 'HAUL', 6, 17), seg('b', 'RAIN', 17, 17.5)], codes)).flag, 'OK', '0.5 h of 12 is 4.2 percent, inside the 5 percent limit');
+assert.equal(C.checkCoverage(C.unitShiftHours(sh, [seg('a', 'HAUL', 6, 18)], codes)).flag, 'OK');
+
+// hour meter against logged engine hours (tolerance 10 percent)
+const hmOk = C.unitShiftHours(shift(6, 18, { hm_start: 100, hm_end: 109.5 }), [seg('a', 'HAUL', 6, 15), seg('b', 'RAIN', 15, 18)], codes);
+assert.equal(C.checkHourMeter(hmOk).flag, 'OK');
+const hmBad = C.unitShiftHours(shift(6, 18, { hm_start: 100, hm_end: 106 }), [seg('a', 'HAUL', 6, 15)], codes);
+assert.equal(C.checkHourMeter(hmBad).flag, 'WARN');
+assert.equal(C.checkHourMeter(dt1).flag, 'NO METER');
+const hmIdle = C.unitShiftHours(shift(6, 18, { hm_start: 100, hm_end: 101 }), [seg('a', 'BD', 6, 18)], codes);
+assert.equal(C.checkHourMeter(hmIdle).flag, 'WARN', 'meter ran but nothing logged with engine on');
+
+// truck factor: latest valid_from not after the date; later factors never touch earlier dates
+const factors = [
+  { truck_type: 'HD', material_code: 'limonite', factor: 26, valid_from: '2026-01-01' },
+  { truck_type: 'HD', material_code: 'limonite', factor: 28, valid_from: '2026-12-01' },
+];
+assert.equal(C.factorFor(factors, 'HD', 'limonite', '2026-11-30'), 26);
+assert.equal(C.factorFor(factors, 'HD', 'limonite', '2026-12-16'), 28);
+assert.equal(C.factorFor(factors, 'HD', 'limonite', '2025-12-31'), null);
+assert.equal(C.factorFor(factors, 'HD', 'saprolite', '2026-12-16'), null);
+assert.equal(C.tripQty(15, 28), 420);
+assert.equal(C.tripQty(15, null), null);
+
+// production per day, with pit from the source location
+const trips = [
+  { work_date: '2026-12-16', contractor_code: 'K1', source_location: 'BLK-1', dest_location: 'SP-1', material_code: 'limonite', grade_class: 'LGO', trips: 15, factor_used: 28, qty: 420 },
+  { work_date: '2026-12-16', contractor_code: 'K1', source_location: 'BLK-1', dest_location: 'SP-1', material_code: 'limonite', grade_class: 'LGO', trips: 5, factor_used: 28, qty: 140, moisture_pct: 30 },
+  { work_date: '2026-12-16', contractor_code: 'K1', source_location: 'BLK-1', dest_location: 'DUMP', material_code: 'overburden', trips: 10, factor_used: 11, qty: 110 },
+  { work_date: '2026-12-16', contractor_code: 'K1', source_location: 'BLK-1', dest_location: 'SP-1', material_code: 'limonite', grade_class: 'LGO', trips: 9, factor_used: 28, qty: 252, is_deleted: true },
+];
+const prod = C.productionDay(trips, (loc) => (loc === 'BLK-1' ? 'PIT-A' : ''));
+const lgo = prod.find((r) => r.grade_class === 'LGO'), ob = prod.find((r) => r.material_code === 'overburden');
+assert.equal(lgo.trips, 20); assert.equal(lgo.qty, 560); assert.equal(lgo.pit_code, 'PIT-A');
+assert.equal(ob.qty, 110, 'overburden in BCM, kept apart from tonnes');
+assert.equal(lgo.qty_dry, 98, 'dry tonnes only from trips that have moisture: 140 x 0.7');
+
+// trip against the truck log
+const trk = [seg('a', 'HAUL', 6, 12), seg('b', 'BD', 12, 14)];
+assert.equal(C.checkTripVsLog({ first_at: T(7), last_at: T(11) }, trk, codes).flag, 'OK');
+assert.equal(C.checkTripVsLog({ first_at: T(11), last_at: T(13) }, trk, codes).flag, 'WARN', 'trip window runs into a breakdown');
+assert.equal(C.checkTripVsLog({ first_at: T(7), last_at: T(8) }, [seg('b', 'BD', 12, 14)], codes).flag, 'WARN', 'no haul hours logged');
+
+// stockpile book: opening 1000 + in 420 = 1420; survey 1500 is 5.6 percent over
+const isSp = (l) => l.startsWith('SP');
+const open = [{ stockpile_code: 'SP-1', grade_class: 'LGO', as_of_date: '2026-12-01', tonnes: 1000 }];
+const book = C.stockBook(open, trips.filter((t) => !t.is_deleted && t.material_code === 'limonite' && !t.moisture_pct), isSp);
+assert.equal(book.length, 1); assert.equal(book[0].book_closing_t, 1420);
+const sv = { work_date: '2026-12-16', stockpile_code: 'SP-1', grade_class: 'LGO', survey_t: 1500 };
+const cs = C.checkSurvey(sv, book, 0.05, open[0]);
+assert.deepEqual([cs.diff_pct, cs.flag], [5.6, 'WARN']);
+assert.equal(C.checkSurvey({ ...sv, survey_t: 1450 }, book, 0.05, open[0]).flag, 'OK');
+assert.equal(C.checkSurvey({ ...sv, grade_class: 'MGO' }, book).flag, 'NO BOOK');
+// load out of a pile reduces it
+const out = C.stockBook(open, [{ work_date: '2026-12-10', source_location: 'SP-1', dest_location: 'JETTY', material_code: 'limonite', grade_class: 'LGO', trips: 10, qty: 300 }], isSp);
+assert.equal(out[0].book_closing_t, 700);
+// movements on or before the opening date are already inside the opening figure
+assert.equal(C.stockBook(open, [{ work_date: '2026-12-01', source_location: 'X', dest_location: 'SP-1', material_code: 'limonite', grade_class: 'LGO', trips: 1, qty: 50 }], isSp).length, 0);
+
+// fuel
+assert.equal(C.litresPerEngineHour(180, 9), 20);
+assert.equal(C.litresPerEngineHour(180, 0), null);
+const tb = C.tankBook({ dip_at: T(6), litres: 5000 }, [{ received_at: T(8), litres: 2000 }, { received_at: T(5), litres: 999 }], [{ issued_at: T(9), litres: 300 }, { issued_at: T(10), litres: 200 }]);
+assert.equal(tb.book_l, 6500, 'receipts and issues before the dip are ignored');
+
+// plan side: same rule as the Excel calendar (EWH does not subtract others; total delay does)
+const spo = { shifts_per_day: 2, hours_per_shift: 12, breakdown_hours: 2, slippery_factor: 0.5, delays: { daily_meeting: 15, rest_meal: 60, friday_pray: 60, survey_gc: 30 } };
+const wk = { day_off: false, rain_hour: 2, survey_gc_hour: 0, break_fasting_hour: 0, others_hour: 1, dow: 3 };
+assert.equal(C.planDay(spo, wk).mohh, 24);
+assert.equal(C.planDay(spo, wk).ewh_plan, 16.5);
+assert.equal(C.planDay(spo, { ...wk, dow: 5 }).ewh_plan, 15.5, 'Friday prayer applies on Fridays only');
+assert.equal(C.planDay(spo, { ...wk, dow: 5 }).total_delay_plan, 7.5);
+assert.equal(C.planDay(spo, { ...wk, day_off: true }).mohh, 0);
+console.log('prod_calc: all passed');

@@ -95,7 +95,7 @@ function SidebarBody({ access, path, onGo, collapsed, sideExtra }: { access: Acc
             </a>
           );
         })}
-        {current === "explo" && sideExtra && <div className="mt-2 flex flex-col items-center gap-1 border-t pt-2">{sideExtra({ collapsed: true })}</div>}
+        {(current === "explo" || current === "production") && sideExtra && <div className="mt-2 flex flex-col items-center gap-1 border-t pt-2">{sideExtra({ collapsed: true })}</div>}
       </nav>
     );
   }
@@ -128,7 +128,7 @@ function SidebarBody({ access, path, onGo, collapsed, sideExtra }: { access: Acc
                 {sec.items.map(it => (
                   <li key={it.href}>
                     <SideLink {...it} access={access} path={path} onGo={onGo} />
-                    {it.href === "/explo/" && sideExtra && path.startsWith("/explo") && <div className="mb-1 ml-3 mt-0.5 flex flex-col gap-0.5 border-l pl-2" data-side-extra>{sideExtra({ collapsed: false })}</div>}
+                    {(it.href === "/explo/" || it.href === "/production/entry/") && sideExtra && path.startsWith(it.href.replace(/\/$/, "")) && <div className="mb-1 ml-3 mt-0.5 flex flex-col gap-0.5 border-l pl-2" data-side-extra>{sideExtra({ collapsed: false })}</div>}
                   </li>
                 ))}
               </ul>
