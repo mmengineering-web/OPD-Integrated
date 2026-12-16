@@ -155,7 +155,7 @@ function RulesEditor({ info }: { info: PInfo }) {
     { k: "survey_tolerance_pct", label: L("Stockpile survey tolerance (%)", "Toleransi survey stockpile (%)"), hint: L("Survey against book balance.", "Survey dibanding saldo buku.") },
     { k: "first_day_of_week", label: L("First day of week (0 = Sunday ... 6 = Saturday)", "Hari pertama minggu (0 = Minggu ... 6 = Sabtu)") },
     { k: "default_shift_hours", label: L("Default shift length (h)", "Lama shift default (jam)") },
-    { k: "pa_target_pct", label: L("PA target (%)", "Target PA (%)"), hint: L("A figure below its target shows red.", "Angka di bawah target tampil merah.") },
+    { k: "pa_target_pct", label: L("PA target (%)", "Target PA (%)"), hint: L("A figure below its target shows red. Starting values are placeholders: set them from the contractor contract or company KPI.", "Angka di bawah target tampil merah. Nilai awal hanya contoh: isi dari kontrak kontraktor atau KPI perusahaan.") },
     { k: "ma_target_pct", label: L("MA target (%)", "Target MA (%)") },
     { k: "ua_target_pct", label: L("UA target (%)", "Target UA (%)") },
     { k: "eu_target_pct", label: L("EU target (%)", "Target EU (%)") },

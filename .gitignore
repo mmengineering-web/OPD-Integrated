@@ -84,3 +84,7 @@ expected_*.json
 .idea/
 Thumbs.db
 desktop.ini
+# internal documentation (site rules, SQL drafts, daily log): never in the public repo
+/OPD Documentation/
+# Claude Code skill list for this project: local only
+/OPD Skills/
