@@ -15,6 +15,7 @@ create unique index if not exists op_profile_email_key on public.op_profile (low
 
 alter table public.op_profile enable row level security;
 grant select on public.op_profile to authenticated;   -- newer projects grant nothing by default; RLS below picks the rows
+grant select, insert, update, delete on public.op_profile to service_role;   -- the op-admin-users Edge Function writes profiles
 
 -- A person reads their own row (the portal login does this). Super admins read everyone.
 create or replace function public.op_is_super() returns boolean
