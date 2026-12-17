@@ -45,7 +45,7 @@ Mining operations produce data in separate places: daily production reports, dri
 | **Production** | Dashboard (Looker), guides, and **Uploads** (Phase 4): the site's daily file is read in the browser and loaded into `etl_*` tables. WKM and BM: Daily Report PDF. TMS: Daily Production Report `.xlsx`, Realisasi Barging `.xlsx`, stock register `.xlsx`, hazard inspection `.docx`. Test mode (shadow) until the owner switches a site live; a **Compare week** card on the page shows each day against the current process and the clean days in a row. See `docs/OPD_UPLOAD_MODULE.md` and `docs/GO_LIVE_RUNBOOK.md`. |
 | **Head office / Hub** | Planned (Phase 5): all-sites view, documents, tools, help. |
 
-Sites in scope: WKM, CDSM, BM, TMS, IBN, TPB, AJB, CDS. Only WKM and CDSM have an exploration project today; BM, TMS and WKM have production projects. The rest show as "Planned" on the home page.
+Sites in scope: WKM, CDSM, BM, TMS, IBN, TPB, AJB, CDS. Only WKM and CDSM have an exploration project today; BM, TMS and WKM have production projects; the CDSM production project holds the forms schema and joins the login once sync exists. The rest show as "Planned" on the home page.
 
 ---
 
@@ -279,7 +279,7 @@ OPD/
 ├─ README.md                    this file
 ├─ docs/                        handbook, context, upload module, Phase 4 design, cutover, phone tests, UX rules
 ├─ supabase/
-│   ├─ sql/                     op_profile.sql, etl_01 to etl_06 (run per site project, in order)
+│   ├─ sql/                     op_profile.sql, etl_01 to etl_06, prod_01 to prod_05 (run per site project, in order)
 │   └─ functions/op-admin-users Edge Function (user administration)
 ├─ public/
 │   ├─ etl/                     upload reader: worker, manifest (version), Python parsers, site configs, wheels
