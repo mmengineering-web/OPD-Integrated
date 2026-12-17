@@ -246,6 +246,7 @@ Behaviour notes:
 - **Purge on logout:** `purgeServerData()` deletes cached collars, progress, hours, surveys, samples, assays and photos that are not waiting in the outbox. Reference data (rigs, prospects, codes, settings) and uploaded map layers stay.
 - **Service worker:** `public/sw.template.js` becomes `out/sw.js` with a content-hash cache name (`opd-<hash>`). It caches each page under its own path, falls back to `/` offline, removes old `exp-pwa-*` caches and shows "A new version is ready" after a release.
 - **iOS limits:** no background sync, and Safari may clear site data after about 7 days without use. Ask iPhone users to sync before a long break.
+- **Production Entry (`/production/entry/`):** Dexie `production_<SITE>`, one database per site. `src/lib/prod/sync.js` sends the outbox in key order (settings, then each unit shift with its time segments through the `pd_push_shift` RPC in one transaction, then trips, fuel and rain gauge), then pulls all settings and the entries of the last 14 days. A row the server refuses stays queued with the server's message and is listed above the form; the rest still go. `src/lib/prod-sync.ts` runs it on open, after a save, when back online and every 5 minutes; the header chip sends on tap. Sites in `LOCAL_TEST_SITES` (`src/lib/prod/sites.js`) never sync.
 
 ---
 
@@ -279,7 +280,7 @@ OPD/
 ├─ README.md                    this file
 ├─ docs/                        handbook, context, upload module, Phase 4 design, cutover, phone tests, UX rules
 ├─ supabase/
-│   ├─ sql/                     op_profile.sql, etl_01 to etl_06, prod_01 to prod_05 (run per site project, in order)
+│   ├─ sql/                     op_profile.sql, etl_01 to etl_06, prod_01 to prod_06 (run per site project, in order)
 │   └─ functions/op-admin-users Edge Function (user administration)
 ├─ public/
 │   ├─ etl/                     upload reader: worker, manifest (version), Python parsers, site configs, wheels
@@ -325,7 +326,7 @@ Configuration: Supabase URL and publishable key per project in `src/lib/opd/conf
 
 | Test | Command | Covers |
 |---|---|---|
-| Unit | `npm run test:unit` | OPD auth (fan-out, roles, `safeNext`, portal model), rules evaluator, RoA/QC, dashboard calc, 3D geometry, admin, masks, upload client (`etl_client`) |
+| Unit | `npm run test:unit` | OPD auth (fan-out, roles, `safeNext`, portal model), rules evaluator, RoA/QC, dashboard calc, 3D geometry, admin, masks, upload client (`etl_client`), production engine (`prod_calc`) and sync order, refusals and pull (`prod_sync`) |
 | Portal e2e | `node tests/opd_e2e.mjs` | Public home, deck interactions, login, portal redirect, breadcrumbs, sign-out, offline paths |
 | Exploration e2e | `python3 tests/e2e.py`, `e2e_data.py`, `e2e_dash.py`, `e2e_forms.py`, `e2e_3d.py`, `e2e_sw.py` | Shell, forms, records, import, settings, dashboard, QC, map, 3D, service worker takeover |
 | ETL SQL | `tests/etl_*_test.sql` | Run on a scratch Postgres 16 (core, history, safety S1-S7, compare and go-live C1-C19, G1-G14) |

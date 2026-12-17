@@ -3,7 +3,7 @@
 import { L, lang, setLang } from "@/lib/core/lang.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ClipboardList, CloudRain, Ellipsis, FlaskConical, Fuel, Layers, MapPin, Moon, Route, Search, Settings, ShieldAlert, Truck, Timer, Users, WifiOff, LogOut } from "lucide-react";
+import { Check, ClipboardList, CloudRain, Ellipsis, FlaskConical, Fuel, Layers, MapPin, Moon, RefreshCw, Route, Search, Settings, ShieldAlert, Truck, Timer, Users, WifiOff, LogOut } from "lucide-react";
 import { Shell, type SideExtra } from "../opd/shell";
 import { PageSkeleton } from "../opd/app-frame";
 import { Breadcrumb } from "../opd/breadcrumb";
@@ -25,6 +25,7 @@ import { useTheme } from "@/lib/ui-state";
 import { openProdSite, prod, type PInfo } from "@/lib/prod-boot";
 import { FORMS } from "@/lib/prod/defs.js";
 import { LOCAL_TEST_SITES } from "@/lib/prod/sites.js";
+import { onSync, startProdSync, syncNow, type SyncState } from "@/lib/prod-sync";
 import { cn } from "@/lib/utils";
 
 type Access = NonNullable<ReturnType<typeof loadAccess>>;
@@ -38,6 +39,14 @@ const TABS: { key: string; label: string; group: string; icon: string; ready: bo
   ...FORMS.map((f: any, i: number) => ({ key: f.key, label: `${f.code} · ${L(f.en, f.id)}`, group: L("Input", "Input"), ready: ["unit", "time", "trips", "fuel", "weather"].includes(f.key), icon: ["Truck", "Timer", "Route", "Fuel", "CloudRain", "FlaskConical", "Layers", "ShieldAlert", "Users", "ClipboardList"][i] })),
   { key: "settings", label: L("Settings", "Pengaturan"), group: L("System", "Sistem"), icon: "Settings", ready: true, admin: true },
 ];
+
+// which form a refused row came from, for the list of entries the server did not take
+const FROM: Record<string, () => string> = {
+  ev_unit_shift: () => L("F01 Unit shift", "F01 Shift unit"), ev_activity: () => L("F02 Time log", "F02 Log waktu"), ev_trip: () => L("F03 Trips", "F03 Ritase"),
+  ev_fuel_issue: () => L("F04 Fuel issue", "F04 Pengisian BBM"), ev_fuel_receipt: () => L("F04 Fuel receipt", "F04 Penerimaan BBM"), ev_fuel_dip: () => L("F04 Tank dip", "F04 Dip tangki"),
+  ev_rain_gauge: () => L("F05 Rain gauge", "F05 Penakar hujan"), ev_stock_survey: () => L("F07 Stockpile survey", "F07 Survey stockpile"),
+};
+const fromLabel = (tbl: string) => FROM[tbl]?.() ?? L(`Settings (${tbl})`, `Pengaturan (${tbl})`);
 
 function sitesFor(access: Access): SiteRow[] {
   const local = LOCAL_TEST_SITES as string[];
@@ -81,6 +90,14 @@ function Main({ access }: { access: Access }) {
   const { toggle: toggleTheme } = useTheme();
 
   useEffect(() => { let live = true; setReady(null); openProdSite(site).then(() => live && setReady(site)); return () => { live = false; }; }, [site]);
+  // server sites send and pull once their local database is open; local test sites never do
+  const [sync, setSync] = useState<SyncState | null>(null);
+  const serverMode = info?.mode === "server";
+  useEffect(() => {
+    if (!serverMode || ready !== site) return;
+    const off = onSync(setSync), stop = startProdSync(site);
+    return () => { stop(); off(); setSync(null); };
+  }, [serverMode, ready, site]);
   useEffect(() => {
     const count = async () => { const { D } = await prod(); if (D.db) setPending(await D.db.outbox.count()); };
     count(); window.addEventListener("prod-data", count);
@@ -115,7 +132,11 @@ function Main({ access }: { access: Access }) {
 
   const chip = info.mode === "local"
     ? { t: L(`local only · ${pending} saved on this device`, `lokal saja · ${pending} tersimpan di perangkat`), s: L(`local · ${pending}`, `lokal · ${pending}`) }
-    : { t: L(`this device · ${pending} not sent yet`, `perangkat ini · ${pending} belum terkirim`), s: L(`${pending} unsent`, `${pending} belum kirim`) };
+    : sync?.running ? { t: L("sending…", "mengirim…"), s: L("sending…", "kirim…") }
+    : pending ? { t: L(`${pending} not sent yet`, `${pending} belum terkirim`), s: L(`${pending} unsent`, `${pending} belum kirim`) }
+    : { t: L("all sent", "semua terkirim"), s: L("sent", "terkirim") };
+  const sent = info.mode === "server" && !pending && !sync?.running;
+  const SyncIcon = info.mode === "local" ? WifiOff : sync?.running ? RefreshCw : sent ? Check : WifiOff;
 
   return (
     <>
@@ -138,7 +159,9 @@ function Main({ access }: { access: Access }) {
           {sites.length > 1
             ? <select id="site-switch" value={site} aria-label={L("Change site", "Ganti site")} className="mr-1 h-8 rounded-md border bg-card px-2 text-xs font-medium" onChange={e => choose(e.target.value)}>{sites.map(s => <option key={s.site} value={s.site}>{s.site}</option>)}</select>
             : <span id="site-chip" className="mr-1 inline-flex h-7 items-center gap-1.5 rounded-md bg-primary px-2.5 font-mono text-xs font-semibold text-primary-foreground"><MapPin className="size-3" aria-hidden />{info.site}</span>}
-          <span id="sync-chip" className="mr-1 inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--warning-border)] bg-[var(--warning-bg)] px-2.5 text-xs font-medium text-warning"><WifiOff className="size-3" /><span className="sm:hidden">{chip.s}</span><span className="hidden sm:inline">{chip.t}</span></span>
+          <button type="button" id="sync-chip" disabled={info.mode === "local" || sync?.running} onClick={() => syncNow()} title={info.mode === "server" ? L("Send now", "Kirim sekarang") : undefined}
+            className={cn("mr-1 inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium", sent ? "border-[var(--success-border)] bg-[var(--success-bg)] text-success" : "border-[var(--warning-border)] bg-[var(--warning-bg)] text-warning")}>
+            <SyncIcon className={cn("size-3", sync?.running && "animate-spin")} /><span className="sm:hidden">{chip.s}</span><span className="hidden sm:inline">{chip.t}</span></button>
           <Button variant="ghost" size="sm" onClick={() => setPal(true)} aria-label={L("Search or run a command", "Cari atau buka perintah")} id="b-pal"><Search /><kbd className="hidden rounded border bg-muted px-1.5 font-mono text-[.6875rem] text-muted-foreground sm:inline">Ctrl K</kbd></Button>
           <Button variant="ghost" size="sm" id="b-lang" onClick={() => setLang(lang() === "en" ? "id" : "en")} aria-label={L("Switch to Indonesian", "Ganti ke bahasa Inggris")}>{lang() === "en" ? "ID" : "EN"}</Button>
         </>}>
@@ -148,7 +171,14 @@ function Main({ access }: { access: Access }) {
             {L("Local test mode. ", "Mode uji lokal. ")}<b className="font-mono">{info.site}</b> {L("has no server project yet, so everything you enter stays on this device and is not sent anywhere.", "belum punya project server, jadi semua yang Anda isi hanya ada di perangkat ini dan tidak dikirim ke mana pun.")}
           </div>
         )}
-        {info.mode === "server" && <div className="mb-4 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] px-4 py-3 text-sm text-info" role="status">{L("Sending to the server is not switched on yet. What you enter is saved on this device.", "Pengiriman ke server belum aktif. Data yang Anda isi disimpan di perangkat ini.")}</div>}
+        {info.mode === "server" && sync?.error && <div className="mb-4 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-3 text-sm text-warning" role="status" id="sync-error">{sync.error}</div>}
+        {info.mode === "server" && !!sync?.failed.length && (
+          <div className="mb-4 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-danger" role="alert" id="sync-failed">
+            <p className="font-medium">{L(`The server did not take ${sync.failed.length} entr${sync.failed.length === 1 ? "y" : "ies"}. Fix and save again; the rest was sent.`, `Server menolak ${sync.failed.length} data. Perbaiki lalu simpan lagi; data lain sudah terkirim.`)}</p>
+            <ul className="mt-1 list-disc pl-5">{sync.failed.slice(0, 5).map(f => <li key={`${f.tbl}:${f.rec_id}`}><b>{fromLabel(f.tbl)}</b>: {f.err}</li>)}</ul>
+            {sync.failed.length > 5 && <p className="mt-1">{L(`and ${sync.failed.length - 5} more`, `dan ${sync.failed.length - 5} lainnya`)}</p>}
+          </div>
+        )}
         <div className="mb-4 flex flex-wrap items-baseline gap-x-3"><h1 className="font-serif text-2xl font-medium tracking-tight">{cur?.label}</h1><span className="font-mono text-xs text-muted-foreground">{info.site}</span></div>
         {ready !== site ? <PageSkeleton /> : (
           <AnimatePresence mode="wait" initial={false}>
