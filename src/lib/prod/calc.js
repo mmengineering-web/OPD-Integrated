@@ -230,6 +230,56 @@ export function fuelRatio(issues, trips, shifts) {
   return out;
 }
 
+// ---- weather (F05) -----------------------------------------------------------------------
+
+/** Merge [start, end] periods (ms) so overlapping ones are counted once. */
+function mergePeriods(ps) {
+  const out = [];
+  for (const [a, b] of [...ps].sort((x, y) => x[0] - y[0])) {
+    const last = out[out.length - 1];
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b); else out.push([a, b]);
+  }
+  return out;
+}
+
+/** Rain and slippery hours per pit for a set of weather rows (overlaps counted once). */
+export function weatherHours(events) {
+  const g = new Map();
+  for (const e of events || []) {
+    if (e.is_deleted) continue;
+    const k = `${e.location_code}|${e.kind}`;
+    if (!g.has(k)) g.set(k, []);
+    g.get(k).push([ms(e.start_at), ms(e.end_at)]);
+  }
+  const out = {};
+  for (const [k, ps] of g) {
+    const [pit, kind] = k.split('|');
+    out[pit] = out[pit] || { rain_h: 0, slippery_h: 0 };
+    out[pit][`${kind}_h`] = r2(mergePeriods(ps).reduce((a, [x, y]) => a + (y - x) / MS_H, 0));
+  }
+  return out;
+}
+
+/** F02 rain or slippery delays that no F05 period of the same kind at the same pit covers.
+ *  segments carry asset_code; pitOf(location_code) gives the pit ('' when unknown: then any pit counts).
+ *  Returns one row per segment with more than `minH` hours uncovered. */
+export function weatherVsLog(events, segments, codes, pitOf = () => '', minH = 0.25) {
+  const cm = codeMap(codes), out = [];
+  const live = (events || []).filter((e) => !e.is_deleted);
+  for (const s of segments || []) {
+    if (s.is_deleted) continue;
+    const kind = cm.get(s.activity_code)?.delay_code;
+    if (kind !== 'rain' && kind !== 'slippery') continue;
+    const pit = pitOf(s.location_code);
+    const a = ms(s.start_at), b = ms(s.end_at);
+    const cover = mergePeriods(live.filter((e) => e.kind === kind && (!pit || e.location_code === pit)).map((e) => [Math.max(a, ms(e.start_at)), Math.min(b, ms(e.end_at))]).filter(([x, y]) => y > x));
+    const covered = cover.reduce((t, [x, y]) => t + (y - x), 0) / MS_H;
+    const unc = r2((b - a) / MS_H - covered);
+    if (unc > minH) out.push({ segment_id: s.id, asset_code: s.asset_code, kind, pit_code: pit, logged_h: r2((b - a) / MS_H), uncovered_h: unc });
+  }
+  return out;
+}
+
 // ---- plan side (calendar and SPO) --------------------------------------------------------
 
 /** MOHH, planned breakdown, planned delay and planned EWH for one contractor day.

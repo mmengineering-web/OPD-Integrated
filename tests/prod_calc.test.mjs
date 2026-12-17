@@ -142,6 +142,31 @@ assert.equal(C.checkDip(10, null, 2).flag, 'OK', 'first dip of a tank has nothin
   assert.equal(get('K2', '').fr, null);
 }
 
+// weather: hours per pit (overlaps once) and F02 rain delays checked against F05 periods
+{
+  const wcodes = [{ code: 'D-RAIN', category: 'D', delay_code: 'rain' }, { code: 'D-SLIPPERY', category: 'D', delay_code: 'slippery' }, { code: 'HAUL', category: 'E' }];
+  const ev = [
+    { location_code: 'PIT-A', kind: 'rain', start_at: T(8), end_at: T(10) },
+    { location_code: 'PIT-A', kind: 'rain', start_at: T(9), end_at: T(11) },          // overlaps: 8 to 11 = 3 h
+    { location_code: 'PIT-A', kind: 'slippery', start_at: T(11), end_at: T(12.5) },
+    { location_code: 'PIT-B', kind: 'rain', start_at: T(14), end_at: T(15) },
+  ];
+  const wh = C.weatherHours(ev);
+  assert.equal(wh['PIT-A'].rain_h, 3, 'overlapping rain periods count once');
+  assert.equal(wh['PIT-A'].slippery_h, 1.5);
+  assert.equal(wh['PIT-B'].rain_h, 1);
+  const pitOf = (l) => ({ 'BLK-A1': 'PIT-A', 'BLK-B1': 'PIT-B' }[l] ?? '');
+  const sg = [
+    { id: 'a', asset_code: 'DT-01', activity_code: 'D-RAIN', location_code: 'BLK-A1', start_at: T(8), end_at: T(11) },     // fully covered
+    { id: 'b', asset_code: 'DT-02', activity_code: 'D-RAIN', location_code: 'BLK-B1', start_at: T(13), end_at: T(15) },    // 1 h uncovered
+    { id: 'c', asset_code: 'DT-03', activity_code: 'D-SLIPPERY', location_code: 'BLK-A1', start_at: T(11), end_at: T(12.6) }, // 0.1 h: under the limit
+    { id: 'd', asset_code: 'DT-04', activity_code: 'HAUL', location_code: 'BLK-A1', start_at: T(6), end_at: T(8) },        // not a weather delay
+    { id: 'e', asset_code: 'DT-05', activity_code: 'D-RAIN', location_code: 'BLK-A1', start_at: T(16), end_at: T(17) },    // no rain at PIT-A then
+  ];
+  const wv = C.weatherVsLog(ev, sg, wcodes, pitOf);
+  assert.deepEqual(wv.map(r => [r.segment_id, r.uncovered_h]), [['b', 1], ['e', 1]], 'only rain or slippery delays outside a recorded period at the same pit');
+}
+
 // plan side: same rule as the Excel calendar (EWH does not subtract others; total delay does)
 const spo = { shifts_per_day: 2, hours_per_shift: 12, breakdown_hours: 2, slippery_factor: 0.5, delays: { daily_meeting: 15, rest_meal: 60, friday_pray: 60, survey_gc: 30 } };
 const wk = { day_off: false, rain_hour: 2, survey_gc_hour: 0, break_fasting_hour: 0, others_hour: 1, dow: 3 };

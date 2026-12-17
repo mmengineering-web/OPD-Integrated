@@ -7,14 +7,14 @@ export let db = null;
 
 export const MASTER = ['pd_asset', 'pd_location', 'pd_activity_code', 'pd_list_item', 'pd_foreman', 'pd_operator', 'pd_fuel_tank',
   'pd_truck_factor', 'pd_setting', 'pd_spo', 'pd_spo_delay', 'pd_calendar', 'pd_plan', 'pd_stockpile_open'];
-export const EVENTS = ['ev_unit_shift', 'ev_activity', 'ev_trip', 'ev_fuel_issue', 'ev_fuel_receipt', 'ev_fuel_dip', 'ev_stock_survey'];
+export const EVENTS = ['ev_unit_shift', 'ev_activity', 'ev_trip', 'ev_fuel_issue', 'ev_fuel_receipt', 'ev_fuel_dip', 'ev_stock_survey', 'ev_weather', 'ev_rain_gauge'];
 // primary key column(s) of each table, used for the outbox key
 export const PK = {
   pd_asset: 'asset_code', pd_location: 'location_code', pd_activity_code: 'code', pd_list_item: ['list_key', 'code'], pd_foreman: 'id', pd_operator: 'id',
   pd_fuel_tank: 'tank_code', pd_truck_factor: ['truck_type', 'material_code', 'valid_from'], pd_setting: 'key', pd_spo: 'contractor_code',
   pd_spo_delay: ['contractor_code', 'delay_code'], pd_calendar: ['contractor_code', 'work_date'], pd_plan: ['contractor_code', 'work_date', 'kind', 'pit_code'],
   pd_stockpile_open: ['stockpile_code', 'grade_class'],
-  ev_unit_shift: 'id', ev_activity: 'id', ev_trip: 'id', ev_fuel_issue: 'id', ev_fuel_receipt: 'id', ev_fuel_dip: 'id', ev_stock_survey: 'id',
+  ev_unit_shift: 'id', ev_activity: 'id', ev_trip: 'id', ev_fuel_issue: 'id', ev_fuel_receipt: 'id', ev_fuel_dip: 'id', ev_stock_survey: 'id', ev_weather: 'id', ev_rain_gauge: 'id',
 };
 export const pkOf = (tbl, rec) => { const k = PK[tbl]; return Array.isArray(k) ? k.map((x) => rec[x] ?? '').join('|') : rec[k]; };
 
@@ -44,6 +44,11 @@ export function openDb(site) {
     ev_fuel_dip: 'id, work_date, updated_at',
     ev_stock_survey: 'id, work_date, updated_at',
     outbox: '++seq, &key, tbl',
+  });
+  // v2: F05 weather (rain and slippery periods per pit and shift; rain gauge readings)
+  db.version(2).stores({
+    ev_weather: 'id, work_date, location_code, updated_at',
+    ev_rain_gauge: 'id, work_date, updated_at',
   });
   return db;
 }
