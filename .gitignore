@@ -95,3 +95,5 @@ desktop.ini
 /skills-lock.json
 # Claude Code project rules: local only
 /CLAUDE.md
+# reference files (contracts, SOPs, spreadsheets): local only
+/OPD Supporting Files/
