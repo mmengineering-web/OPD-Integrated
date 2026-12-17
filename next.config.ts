@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   output: "export",
   trailingSlash: true,
   images: { unoptimized: true },
+  // no AGENTS.md: `next dev` would otherwise write and re-add one
+  agentRules: false,
   ...(stub ? { distDir: "out-test" } : {}),
   turbopack: {
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
