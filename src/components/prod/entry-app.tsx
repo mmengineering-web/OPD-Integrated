@@ -40,13 +40,12 @@ const TABS: { key: string; label: string; group: string; icon: string; ready: bo
 ];
 
 function sitesFor(access: Access): SiteRow[] {
-  const server = PROJECTS.filter((p: any) => p.module === "production" && p.scope === "site" && isConfigured(p))
+  const local = LOCAL_TEST_SITES as string[];
+  const server = PROJECTS.filter((p: any) => p.module === "production" && p.scope === "site" && isConfigured(p) && !local.includes(p.site))
     .map((p: any) => { const a = projectAccess(access, p.id); return { site: p.site as string, configured: true, usable: a.usable, role: a.role as string | null, forms: (a.forms as string[] | null) ?? null }; })
     .filter(s => s.usable);
-  // a site with no server project yet opens in local test mode (src/lib/prod/sites.js)
-  const local = (LOCAL_TEST_SITES as string[]).filter(c => !PROJECTS.some((p: any) => p.module === "production" && p.site === c && isConfigured(p)))
-    .map(c => ({ site: c, configured: false, usable: true, role: null, forms: null }));
-  return [...server, ...local];
+  // sites in src/lib/prod/sites.js open in local test mode, even when their project is already configured
+  return [...server, ...local.map(c => ({ site: c, configured: false, usable: true, role: null, forms: null }))];
 }
 function infoFor(s: SiteRow, access: Access): PInfo {
   if (!s.configured) return { site: s.site, mode: "local", email: access.email, name: access.name, role: "site_admin", role_label: L("Local test mode", "Mode uji lokal"), can_write: true, can_admin: true, forms: null };

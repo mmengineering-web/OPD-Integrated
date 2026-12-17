@@ -33,7 +33,7 @@ test("role mapping per project type, and which function handles it", () => {
 
 test("manageable projects: only those where the caller is an active super admin", () => {
   const a = access({ ...ALL, "bm-prod": rec("ok", "site_admin"), "tms-prod": rec("invalid", null), "hub-explo": rec("unreachable", null) });
-  assert.deepEqual(manageableProjects(PROJECTS, a).map((p) => p.id).sort(), ["cdsm-explo", "hub-prod", "wkm-explo", "wkm-prod"]);
+  assert.deepEqual(manageableProjects(PROJECTS, a).map((p) => p.id).sort(), ["cdsm-explo", "cdsm-prod", "hub-prod", "wkm-explo", "wkm-prod"]);
 });
 
 const listings = {

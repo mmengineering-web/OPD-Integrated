@@ -15,8 +15,8 @@ test("config: exploration projects keep the standalone storage keys, production 
   assert.equal(sessionKey(REAL.find((p) => p.id === "wkm-explo")), "sb-exp-WKM");
   assert.equal(sessionKey(REAL.find((p) => p.id === "cdsm-explo")), "sb-exp-CDSM");
   assert.equal(sessionKey(REAL.find((p) => p.id === "wkm-prod")), "sb-opd-wkm-prod");
-  assert.equal(REAL.length, 7);
-  assert.ok(REAL.every((p) => p.url.startsWith("https://") && p.anonKey.startsWith("sb_publishable_")), "all 7 projects configured, publishable keys only");
+  assert.equal(REAL.length, 8);
+  assert.ok(REAL.every((p) => p.url.startsWith("https://") && p.anonKey.startsWith("sb_publishable_")), "all 8 projects configured, publishable keys only");
 });
 
 test("fan-out: roles per project (geologist -> data_entry, hub admin -> site_admin)", async () => {
@@ -84,7 +84,7 @@ test("portal model: viewer sees only WKM exploration, the rest is greyed", async
   const m = buildPortalModel(PROJECTS, a);
   assert.equal(m.ho.any, false);
   assert.deepEqual(m.sites.filter((s) => s.any).map((s) => s.code), ["WKM"]);
-  assert.equal(m.sites.find((s) => s.code === "CDSM").production, null);
+  assert.equal(m.sites.find((s) => s.code === "CDSM").production.usable, false);   // CDSM production exists, no account there
 });
 
 test("safeNext allows same-origin paths only", () => {

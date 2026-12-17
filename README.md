@@ -45,7 +45,7 @@ Mining operations produce data in separate places: daily production reports, dri
 | **Production** | Dashboard (Looker), guides, and **Uploads** (Phase 4): the site's daily file is read in the browser and loaded into `etl_*` tables. WKM and BM: Daily Report PDF. TMS: Daily Production Report `.xlsx`, Realisasi Barging `.xlsx`, stock register `.xlsx`, hazard inspection `.docx`. Test mode (shadow) until the owner switches a site live; a **Compare week** card on the page shows each day against the current process and the clean days in a row. See `docs/OPD_UPLOAD_MODULE.md` and `docs/GO_LIVE_RUNBOOK.md`. |
 | **Head office / Hub** | Planned (Phase 5): all-sites view, documents, tools, help. |
 
-Sites in scope: WKM, CDSM, BM, TMS, IBN, TPB, AJB, CDS. Only WKM and CDSM have an exploration project today; BM, TMS and WKM have production projects; the CDSM production project holds the forms schema and joins the login once sync exists. The rest show as "Planned" on the home page.
+Sites in scope: WKM, CDSM, BM, TMS, IBN, TPB, AJB, CDS. Only WKM and CDSM have an exploration project today; WKM, BM, TMS and CDSM have production projects (CDSM: Entry forms only, still in local test mode until sync exists). The rest show as "Planned" on the home page.
 
 ---
 
@@ -140,7 +140,7 @@ Browser (PWA)
  └─ Service worker  sw.js         caches every page, falls back to "/"
 
 Vercel: serves out/ (static). No server code.
-Supabase: 7 projects (see section 7). RLS decides what each person can read or write.
+Supabase: 8 projects (see section 7). RLS decides what each person can read or write.
 ```
 
 Key points:
@@ -192,13 +192,13 @@ Built: `attachSession` (portal session, no second login, offline-safe), site swi
 
 ## 7. The Supabase projects
 
-Seven projects sit behind the single login. Only **publishable keys** appear in the code (`src/lib/opd/config.js`, `src/lib/core/config.js`).
+Eight projects sit behind the single login. Only **publishable keys** appear in the code (`src/lib/opd/config.js`, `src/lib/core/config.js`).
 
 | id | What | Profile source | Storage key |
 |---|---|---|---|
 | `hub-prod` | Head office production hub | `op_profile` | `sb-opd-hub-prod` |
 | `hub-explo` | Explo Hub (HO exploration) | `dash.me()` returns email, role, sites[] | `sb-opd-hub-explo` |
-| `wkm-prod`, `bm-prod`, `tms-prod` | Site production | `op_profile` | `sb-opd-<id>` |
+| `wkm-prod`, `bm-prod`, `tms-prod`, `cdsm-prod` | Site production | `op_profile` | `sb-opd-<id>` |
 | `wkm-explo`, `cdsm-explo` | Site exploration | `exp_profile` (full_name, role, is_active, input_forms) | `sb-exp-WKM`, `sb-exp-CDSM` |
 
 Planned exploration sites (BM, TMS, IBN, TPB, AJB, CDS) have no project yet. A project with an empty URL or key is "unconfigured": the portal skips it and greys the module out.

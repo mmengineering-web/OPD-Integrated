@@ -1,4 +1,4 @@
-// One Portal Data: the 7 Supabase projects behind the single login (concept section 3.2).
+// One Portal Data: the 8 Supabase projects behind the single login (concept section 3.2).
 // Anon (publishable) keys only. Never a service-role key or a password.
 // A project with an empty url/anonKey is "unconfigured": the portal skips it and greys the module out.
 import { SITES, HUB } from "../core/config.js";
@@ -13,6 +13,7 @@ const PROD = {
   "wkm-prod": { url: "https://wjwiyxlcbvwbfodxoczz.supabase.co", anonKey: "sb_publishable_UNNaz34HjKEMJfR0O9SANA_5eM5Uus0" },
   "bm-prod": { url: "https://ucotnmgvkmpfvmqeksxy.supabase.co", anonKey: "sb_publishable_kpU1eH6YlxuYYaZ-_-5ReA_lLUEdD3h" },
   "tms-prod": { url: "https://vsrnpmmwpvykaegwikap.supabase.co", anonKey: "sb_publishable_PyHMVhfDH68BOQArb0-wig_2J7YjW4p" },
+  "cdsm-prod": { url: "https://hjeikvycwiektvcmfdfk.supabase.co", anonKey: "sb_publishable_Dt62L1YIUzN9z3WPulyIYQ_4AFCEVY5" },   // forms only, no Daily Report upload
 };
 
 const explo = (code) => ({
@@ -26,6 +27,7 @@ export const PROJECTS = [
   { id: "wkm-prod", name: "WKM production", scope: "site", site: "WKM", module: "production", profile: OP_PROFILE, ...PROD["wkm-prod"] },
   { id: "bm-prod", name: "BM production", scope: "site", site: "BM", module: "production", profile: OP_PROFILE, ...PROD["bm-prod"] },
   { id: "tms-prod", name: "TMS production", scope: "site", site: "TMS", module: "production", profile: OP_PROFILE, ...PROD["tms-prod"] },
+  { id: "cdsm-prod", name: "CDSM production", scope: "site", site: "CDSM", module: "production", profile: OP_PROFILE, ...PROD["cdsm-prod"] },
   explo("WKM"),
   explo("CDSM"),
 ];
