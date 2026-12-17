@@ -190,21 +190,13 @@ await page.fill("input[name=time]", "11:00"); await page.fill("input[name=litres
 ok(/Dip differs from the book/.test(await page.textContent("#msgs")) && /Saved, but check this/.test(await page.textContent("#toasts")), "dip 300 L under the book (over 2%): saved with an amber warning");
 ok(/6,400 L/.test(await page.textContent("#tank-stock")), "the new dip restarts the book at 6,400 L");
 
-// ---- F05 weather: DT-01 logged D-RAIN 15:00 to 18:00 in F02; the periods recorded here must cover it
+// ---- F05 weather: rain and slippery come from F02 (DT-01 logged D-RAIN 15:00 to 18:00, no location); F05 only takes the rain gauge
 await page.locator('[data-t="weather"]').first().click(); await page.waitForSelector("#f-weather"); await page.waitForTimeout(500);
-ok(/DT-01/.test(await page.textContent("#weather-gaps")) && /3/.test(await page.textContent("#weather-gaps")), "F02 rain delay with no weather period is listed (DT-01, 3 h)");
+{ const t = await page.textContent("#weather-day"); ok(/No location in F02/.test(t) && /3/.test(t), "weather this date comes from F02: 3 h rain, under 'No location in F02'"); }
+ok(await page.locator("select[name=kind]").count() === 0, "no separate rain or slippery entry in F05");
 await page.selectOption("select[name=shift_code]", "DAY"); await page.selectOption("select[name=location_code]", "BLK-1");
-await page.fill("input[name=start]", "15:00"); await page.fill("input[name=end]", "17:00"); await page.click("#b-save"); await page.waitForTimeout(500);
-ok(/2/.test(await page.textContent("#weather-day")) && /1/.test(await page.textContent("#weather-gaps")), "rain 15:00 to 17:00 at BLK-1: 2 h rain; DT-01 still has 1 h not covered");
-await page.selectOption("select[name=location_code]", "BLK-1"); await page.fill("input[name=start]", "16:00"); await page.fill("input[name=end]", "18:00"); await page.click("#b-save"); await page.waitForTimeout(300);
-ok(/overlaps another one/.test(await page.textContent("#msgs")), "an overlapping rain period at the same pit is refused");
-await page.fill("input[name=start]", "17:00"); await page.click("#b-save"); await page.waitForTimeout(500);
-ok(await page.locator("#weather-gaps").count() === 0, "rain now covers 15:00 to 18:00: the F02 check list is gone");
-await page.selectOption("select[name=kind]", "slippery"); await page.selectOption("select[name=location_code]", "BLK-1"); await page.fill("input[name=start]", "19:00"); await page.fill("input[name=end]", "20:00"); await page.click("#b-save"); await page.waitForTimeout(500);
-ok(/outside the DAY shift/.test(await page.textContent("#msgs")) && /Saved, but check this/.test(await page.textContent("#toasts")), "a period outside the shift saves with an amber warning");
-await page.locator('[data-s="gauge"]').click(); await page.selectOption("select[name=shift_code]", "DAY"); await page.selectOption("select[name=location_code]", "BLK-1");
-await page.fill("input[name=start]", "18:00"); await page.fill("input[name=mm]", "12.5"); await page.click("#b-save"); await page.waitForTimeout(500);
-ok(/12\.5 mm/.test(await page.textContent("#weather-mm")), "rain gauge reading 12.5 mm shows in the day total");
+await page.fill("input[name=time]", "18:00"); await page.fill("input[name=mm]", "12.5"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/12\.5 mm/.test(await page.textContent("#weather-mm")) && !/check this/.test(await page.textContent("#msgs")), "rain gauge 12.5 mm saved, no warning (F02 has rain that date)");
 
 // language switch to Indonesian
 await page.click("#b-lang"); await page.waitForLoadState("load"); await page.waitForSelector("#local-strip");
