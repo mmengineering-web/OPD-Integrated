@@ -184,6 +184,7 @@ await page.fill("input[name=litres]", "300");
 ok(/300 L/.test(await page.textContent("#fuel-live")), "issue: live strip shows the unit's litres this shift");
 await page.click("#b-save"); await page.waitForTimeout(500);
 ok(/6,700 L/.test(await page.textContent("#tank-stock")), "tank book = 5,000 + 2,000 - 300 = 6,700 L");
+ok(/limonite/.test(await page.textContent("#fuel-ratio")) && /L\/t/.test(await page.textContent("#fuel-ratio")), "fuel ratio table: DT-01 fuel goes to limonite, shown in L/t");
 await page.locator('[data-s="dip"]').click(); await page.selectOption("select[name=tank_code]", "FT-1");
 await page.fill("input[name=time]", "11:00"); await page.fill("input[name=litres]", "6400"); await page.click("#b-save"); await page.waitForTimeout(600);
 ok(/Dip differs from the book/.test(await page.textContent("#msgs")) && /Saved, but check this/.test(await page.textContent("#toasts")), "dip 300 L under the book (over 2%): saved with an amber warning");

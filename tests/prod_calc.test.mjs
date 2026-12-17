@@ -122,6 +122,26 @@ assert.equal(C.checkDip(6400, { book_l: 6700 }, 2).flag, 'WARN', 'dip 300 L (4.5
 assert.equal(C.checkDip(6650, { book_l: 6700 }, 2).flag, 'OK');
 assert.equal(C.checkDip(10, null, 2).flag, 'OK', 'first dip of a tank has nothing to compare');
 
+// fuel ratio: litres split by each unit's trips; a unit with no trips spreads by the day's trip share
+{
+  const sh = [{ id: 's1', asset_code: 'DT-01' }, { id: 's2', asset_code: 'DT-02' }, { id: 'sx', asset_code: 'EX-01' }];
+  const tr = [
+    { work_date: 'D', contractor_code: 'K1', truck_shift_id: 's1', loader_shift_id: 'sx', material_code: 'overburden', trips: 10, qty: 200 },
+    { work_date: 'D', contractor_code: 'K1', truck_shift_id: 's2', loader_shift_id: 'sx', material_code: 'limonite', trips: 10, qty: 250 },
+  ];
+  const fi = [
+    { work_date: 'D', contractor_code: 'K1', asset_code: 'DT-01', litres: 100 },   // all overburden
+    { work_date: 'D', contractor_code: 'K1', asset_code: 'EX-01', litres: 200 },   // loaded both: 100 + 100
+    { work_date: 'D', contractor_code: 'K1', asset_code: 'DZ-01', litres: 40 },    // no trips: day share 20 + 20
+    { work_date: 'D', contractor_code: 'K2', asset_code: 'DT-09', litres: 30 },    // contractor with no trips
+  ];
+  const fr = C.fuelRatio(fi, tr, sh), get = (c, m) => fr.find(r => r.contractor_code === c && r.material_code === m);
+  assert.equal(get('K1', 'overburden').litres, 220); assert.equal(get('K1', 'overburden').fr, 1.1); assert.equal(get('K1', 'overburden').unit, 'L/BCM');
+  assert.equal(get('K1', 'limonite').litres, 120); assert.equal(get('K1', 'limonite').fr, 0.48); assert.equal(get('K1', 'limonite').unit, 'L/t');
+  assert.equal(get('K2', '').litres, 30, 'fuel of a contractor day with no trips is kept, with no ratio');
+  assert.equal(get('K2', '').fr, null);
+}
+
 // plan side: same rule as the Excel calendar (EWH does not subtract others; total delay does)
 const spo = { shifts_per_day: 2, hours_per_shift: 12, breakdown_hours: 2, slippery_factor: 0.5, delays: { daily_meeting: 15, rest_meal: 60, friday_pray: 60, survey_gc: 30 } };
 const wk = { day_off: false, rain_hour: 2, survey_gc_hour: 0, break_fasting_hour: 0, others_hour: 1, dow: 3 };

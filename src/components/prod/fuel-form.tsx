@@ -29,6 +29,7 @@ export function FuelForm({ info, go }: { info: PInfo; go: (tab: string) => void 
   const { rows: issues } = useRows<any>("ev_fuel_issue", (r: any) => !r.is_deleted);
   const { rows: receipts } = useRows<any>("ev_fuel_receipt", (r: any) => !r.is_deleted);
   const { rows: dips } = useRows<any>("ev_fuel_dip", (r: any) => !r.is_deleted);
+  const { rows: trips } = useRows<any>("ev_trip", (r: any) => !r.is_deleted);
   const { rows: tanks0 } = useRows<any>("pd_fuel_tank", (t: any) => t.is_active !== false);
   const { rows: codes } = useRows<any>("pd_activity_code");
   const { rows: foremen } = useRows<any>("pd_foreman");
@@ -125,6 +126,9 @@ export function FuelForm({ info, go }: { info: PInfo; go: (tab: string) => void 
   // stock of every tank after the last recorded row (rows can carry a later time today)
   const stock = useMemo(() => (C ? tanks.map((t: any) => ({ t, b: C.tankBookAt(t.tank_code, "9999-12-31T00:00:00Z", dips, receipts, issues) })) : []), [C, tanks, dips, receipts, issues]);
 
+  // fuel ratio of the chosen date: litres per BCM (overburden) or per tonne (ore), per contractor
+  const frDay = useMemo(() => (C ? C.fuelRatio(issues.filter((r: any) => r.work_date === f.work_date), trips.filter((t: any) => t.work_date === f.work_date), shifts) : []), [C, issues, trips, shifts, f.work_date]);
+
   const sname = (r: any) => r.asset_code ?? "";
   const cols: Col[] = [
     { k: "work_date", label: L("Date", "Tanggal"), type: "date", get: r => r.work_date },
@@ -205,6 +209,17 @@ export function FuelForm({ info, go }: { info: PInfo; go: (tab: string) => void 
           <div className="overflow-x-auto"><table id="tank-stock" className="w-full text-sm">
             <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1 pr-3">{L("Tank", "Tangki")}</th><th className="pr-3 text-right">{L("Last dip", "Dip terakhir")}</th><th className="pr-3 text-right">{L("Received", "Diterima")}</th><th className="pr-3 text-right">{L("Issued", "Dikeluarkan")}</th><th className="text-right">{L("Book", "Buku")}</th></tr></thead>
             <tbody>{stock.map(({ t, b }: any) => <tr key={t.tank_code} className="border-t"><td className="py-1 pr-3">{t.tank_code}</td>{b ? <><td className="pr-3 text-right tabular-nums">{L_(b.dip_l)}</td><td className="pr-3 text-right tabular-nums">{L_(b.received_l)}</td><td className="pr-3 text-right tabular-nums">{L_(b.issued_l)}</td><td className="text-right font-medium tabular-nums">{L_(b.book_l)}</td></> : <td colSpan={4} className="text-right text-muted-foreground">{L("No dip yet: add a dip to start the book", "Belum ada dip: tambah dip untuk memulai buku")}</td>}</tr>)}</tbody>
+          </table></div>
+        </Card>
+      )}
+
+      {frDay.length > 0 && (
+        <Card>
+          <CardTitle>{L("Fuel ratio this date", "Fuel ratio tanggal ini")}</CardTitle>
+          <p className="text-sm text-muted-foreground">{L("Fuel issued per material moved (F03). Each unit's fuel goes to what it hauled or loaded; units without trips are spread by the day's trips.", "BBM per material yang dipindahkan (F03). BBM tiap unit dibagi ke material yang diangkut atau dimuatnya; unit tanpa rit dibagi menurut rit hari itu.")}</p>
+          <div className="overflow-x-auto"><table id="fuel-ratio" className="w-full text-sm">
+            <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1 pr-3">{L("Contractor", "Kontraktor")}</th><th className="pr-3">Material</th><th className="pr-3 text-right">{L("Fuel", "BBM")}</th><th className="pr-3 text-right">{L("Moved", "Dipindahkan")}</th><th className="text-right">FR</th></tr></thead>
+            <tbody>{frDay.map((r: any, i: number) => <tr key={i} className="border-t"><td className="py-1 pr-3">{r.contractor_code}</td><td className="pr-3">{r.material_code || L("No trips", "Tanpa rit")}</td><td className="pr-3 text-right tabular-nums">{L_(r.litres)}</td><td className="pr-3 text-right tabular-nums">{r.material_code ? `${fmtH(r.qty)} ${r.material_code === "overburden" ? "BCM" : "t"}` : "–"}</td><td className="text-right font-medium tabular-nums">{r.fr != null ? `${r.fr} ${r.unit}` : "–"}</td></tr>)}</tbody>
           </table></div>
         </Card>
       )}
