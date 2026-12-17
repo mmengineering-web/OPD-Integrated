@@ -5,7 +5,7 @@ import { GatedPage, HubLanding } from "@/components/opd/hub";
 export const ProductionHub = () => (
   <HubLanding active="production" tag="Operations" title="Production" accent="Hub"
     lead="Check how each site is performing, send the daily report, and read how the numbers are built."
-    inside={[{ label: "Sites with production", value: "WKM · BM · TMS" }, { label: "Head office view", value: "All sites" }, { label: "Daily upload", value: "WKM · BM" }]}
+    inside={[{ label: "Sites with production", value: "WKM · BM · TMS · CDSM" }, { label: "Head office view", value: "All sites" }, { label: "Daily upload", value: "WKM · BM" }]}
     cards={[
       { icon: LayoutDashboard, title: "Dashboard", desc: "Output against plan, site by site and for head office.", href: "/production/dashboard/", needs: true },
       { icon: ClipboardList, title: "Uploads", desc: "Send the daily report. The file is checked before anything is saved.", href: "/production/data-inputs/", needs: true },

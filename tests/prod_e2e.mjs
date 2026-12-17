@@ -76,6 +76,11 @@ await page.selectOption("select[name=contractor_code]", "K1");
 await page.selectOption("select[name=foreman_id]", { label: "Budi" });
 await page.selectOption("select[name=asset_code]", "DT-01");
 ok((await page.inputValue("input[name=start]")) === "06:00" && (await page.inputValue("input[name=end]")) === "18:00", "shift times come from the site rules (06:00 to 18:00)");
+await page.fill("input[name=hm_start]", "100"); await page.fill("input[name=hm_end]", "125");
+await page.click("#b-save"); await page.waitForTimeout(300);
+ok(/more than 24 hours/.test(await page.textContent("#msgs")), "hour meter run over 24 h is refused");
+await page.fill("input[name=hm_end]", "113");
+ok(/longer than the 12 h shift/.test(await page.textContent("#hm-warn")), "hour meter run longer than the shift shows a warning before saving");
 await page.fill("input[name=hm_start]", "100"); await page.fill("input[name=hm_end]", "109.5");
 await page.click("#b-save");
 await page.waitForSelector("#f-time");
@@ -157,6 +162,41 @@ await page.selectOption("select[name=source_location]", "BLK-1"); await page.sel
 await page.fill("input[name=time]", "10:00"); await page.click("#b-save"); await page.waitForTimeout(500);
 ok(/no hauling time/.test(await page.textContent("#msgs")), "truck with no hauling time in F02: saved with a visible warning");
 ok(/Saved, but check this: This truck has no hauling time/.test(await page.textContent("#toasts")), "no-hauling warning also shows in the save pop-up");
+
+// ---- F04 fuel: a tank in Settings, then dip, receipt, issue and a dip that disagrees with the book
+await page.locator('[data-t="settings"]').first().click(); await page.waitForTimeout(600);
+await page.getByRole("tab", { name: "Others", exact: true }).click(); await page.getByRole("tab", { name: "Fuel tanks", exact: true }).click(); await page.waitForTimeout(500);
+await page.fill("input[name=tank_code]", "ft-1"); await page.fill("input[name=capacity_l]", "10000"); await save(); await seen("FT-1"); await page.waitForTimeout(500);
+ok(true, "Settings: fuel tank FT-1 (10,000 L) added, code upper-cased");
+await page.locator('[data-t="fuel"]').first().click(); await page.waitForSelector("#f-fuel"); await page.waitForTimeout(500);
+await page.locator('[data-s="dip"]').click(); await page.selectOption("select[name=tank_code]", "FT-1");
+await page.fill("input[name=time]", "06:00"); await page.fill("input[name=litres]", "5000"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/5,000 L/.test(await page.textContent("#tank-stock")), "first dip starts the tank book at 5,000 L");
+await page.locator('[data-s="receipt"]').click(); await page.selectOption("select[name=tank_code]", "FT-1");
+await page.fill("input[name=time]", "07:00"); await page.fill("input[name=litres]", "2000");
+ok(/7,000 L/.test(await page.textContent("#fuel-live")), "receipt: live strip shows the book after it (7,000 L)");
+await page.click("#b-save"); await page.waitForTimeout(500);
+await page.locator('[data-s="issue"]').click();
+{ const v = await page.locator("select[name=unit_shift_id] option").evaluateAll(o => o.map(x => [x.value, x.textContent])); await page.selectOption("select[name=unit_shift_id]", v.find(x => /DT-01/.test(x[1]))[0]); }
+await page.selectOption("select[name=tank_code]", "FT-1"); await page.fill("input[name=time]", "09:00"); await page.fill("input[name=litres]", "20000"); await page.click("#b-save"); await page.waitForTimeout(300);
+ok(/More than the tank holds/.test(await page.textContent("#msgs")), "an issue larger than the tank is refused");
+await page.fill("input[name=litres]", "300");
+ok(/300 L/.test(await page.textContent("#fuel-live")), "issue: live strip shows the unit's litres this shift");
+await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/6,700 L/.test(await page.textContent("#tank-stock")), "tank book = 5,000 + 2,000 - 300 = 6,700 L");
+ok(/limonite/.test(await page.textContent("#fuel-ratio")) && /L\/t/.test(await page.textContent("#fuel-ratio")), "fuel ratio table: DT-01 fuel goes to limonite, shown in L/t");
+await page.locator('[data-s="dip"]').click(); await page.selectOption("select[name=tank_code]", "FT-1");
+await page.fill("input[name=time]", "11:00"); await page.fill("input[name=litres]", "6400"); await page.click("#b-save"); await page.waitForTimeout(600);
+ok(/Dip differs from the book/.test(await page.textContent("#msgs")) && /Saved, but check this/.test(await page.textContent("#toasts")), "dip 300 L under the book (over 2%): saved with an amber warning");
+ok(/6,400 L/.test(await page.textContent("#tank-stock")), "the new dip restarts the book at 6,400 L");
+
+// ---- F05 weather: rain and slippery come from F02 (DT-01 logged D-RAIN 15:00 to 18:00, no location); F05 only takes the rain gauge
+await page.locator('[data-t="weather"]').first().click(); await page.waitForSelector("#f-weather"); await page.waitForTimeout(500);
+{ const t = await page.textContent("#weather-day"); ok(/No location in F02/.test(t) && /3/.test(t), "weather this date comes from F02: 3 h rain, under 'No location in F02'"); }
+ok(await page.locator("select[name=kind]").count() === 0, "no separate rain or slippery entry in F05");
+await page.selectOption("select[name=shift_code]", "DAY"); await page.selectOption("select[name=location_code]", "BLK-1");
+await page.fill("input[name=time]", "18:00"); await page.fill("input[name=mm]", "12.5"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/12\.5 mm/.test(await page.textContent("#weather-mm")) && !/check this/.test(await page.textContent("#msgs")), "rain gauge 12.5 mm saved, no warning (F02 has rain that date)");
 
 // language switch to Indonesian
 await page.click("#b-lang"); await page.waitForLoadState("load"); await page.waitForSelector("#local-strip");

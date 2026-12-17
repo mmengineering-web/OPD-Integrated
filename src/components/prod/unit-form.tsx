@@ -40,6 +40,10 @@ export function UnitForm({ info, go }: { info: PInfo; go: (tab: string) => void 
   const contractors = az(lists.filter(l => l.list_key === "contractor"), (l: any) => l.label || l.code), shiftList = az(lists.filter(l => l.list_key === "shift"), (l: any) => l.label || l.code);
   const st = (k: string) => settings.find((s: any) => s.key === k)?.value;
   const asset = assets.find((a: any) => a.asset_code === f.asset_code);
+  // hour meter run against the shift length (a shift past midnight wraps to the next day)
+  const runH = f.hm_start !== "" && f.hm_end !== "" ? Number(f.hm_end) - Number(f.hm_start) : null;
+  const shiftH = f.start && f.end ? (() => { const [a, b] = [f.start, f.end].map(t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; }); return ((b - a + 1440) % 1440 || 1440) / 60; })() : null;
+  const runWarn = runH != null && runH <= 24 && shiftH != null && runH > shiftH ? L(`Hour meter ran ${fmtH(runH)} h, longer than the ${fmtH(shiftH)} h shift. Check the start and end readings.`, `Hour meter jalan ${fmtH(runH)} jam, lebih lama dari shift ${fmtH(shiftH)} jam. Cek angka awal dan akhir.`) : "";
 
   // default times from the shift setting; a new unit shift starts with the previous hour meter of the same unit
   useEffect(() => {
@@ -59,7 +63,7 @@ export function UnitForm({ info, go }: { info: PInfo; go: (tab: string) => void 
     setRec(r); setErrors([]);
     setF({ work_date: r.work_date, shift_code: r.shift_code, contractor_code: r.contractor_code, foreman_id: r.foreman_id, asset_code: r.asset_code, operator_id: r.operator_id ?? "", start: hhmm(r.shift_start), end: hhmm(r.shift_end), hm_start: r.hm_start == null ? "" : String(r.hm_start), hm_end: r.hm_end == null ? "" : String(r.hm_end), remark: r.remark ?? "", edit_reason: "" });
   };
-  useEffect(() => { const p = takeEditing("ev_unit_shift"); if (p) load(p); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const p = takeEditing("ev_unit_shift"); if (p) load(p); }, []);
   const reset = (keep = true) => { setRec(null); setErrors([]); setF(p => ({ work_date: keep ? p.work_date : today(), shift_code: keep ? p.shift_code : "", contractor_code: keep ? p.contractor_code : "", foreman_id: keep ? p.foreman_id : "", asset_code: "", operator_id: "", start: keep ? p.start : "", end: keep ? p.end : "", hm_start: "", hm_end: "", remark: "", edit_reason: "" })); };
 
   function build(status: string): any {
@@ -83,6 +87,7 @@ export function UnitForm({ info, go }: { info: PInfo; go: (tab: string) => void 
     if (!r.shift_start || !r.shift_end) e.push(L("Shift start and end are required.", "Jam mulai dan selesai shift wajib diisi."));
     else if ((new Date(r.shift_end).getTime() - new Date(r.shift_start).getTime()) / 36e5 > 24) e.push(L("A shift cannot be longer than 24 hours.", "Shift tidak boleh lebih dari 24 jam."));
     if (r.hm_start != null && r.hm_end != null && r.hm_end < r.hm_start) e.push(L("Hour meter end cannot be below the start.", "Hour meter akhir tidak boleh di bawah awal."));
+    if (r.hm_start != null && r.hm_end != null && r.hm_end - r.hm_start > 24) e.push(L("Hour meter run cannot be more than 24 hours. Check the start and end readings.", "Jalan hour meter tidak boleh lebih dari 24 jam. Cek angka awal dan akhir."));
     if (r.hm_end != null && r.hm_start == null) e.push(L("Enter the hour meter start too.", "Isi juga hour meter awal."));
     if (submit && asset?.has_hour_meter !== false && (r.hm_start == null || r.hm_end == null)) e.push(L("Hour meter start and end are required before you submit.", "Hour meter awal dan akhir wajib diisi sebelum kirim."));
     if (shifts.some((x: any) => x.id !== r.id && x.work_date === r.work_date && x.shift_code === r.shift_code && x.asset_code === r.asset_code)) e.push(L("This unit already has a record for this date and shift.", "Unit ini sudah punya catatan untuk tanggal dan shift ini."));
@@ -97,7 +102,8 @@ export function UnitForm({ info, go }: { info: PInfo; go: (tab: string) => void 
     await D.saveRecord("ev_unit_shift", r);
     last.date = r.work_date; last.shift = r.shift_code; last.contractor = r.contractor_code; last.foreman = r.foreman_id;
     dataChanged();
-    toast(status === "submitted" ? L("Submitted. Saved on this device", "Terkirim. Tersimpan di perangkat") : L("Draft saved on this device", "Draft tersimpan di perangkat"));
+    if (runWarn) toast(L(`Saved, but check this: ${runWarn}`, `Tersimpan, tetapi periksa ini: ${runWarn}`), "warn");
+    else toast(status === "submitted" ? L("Submitted. Saved on this device", "Terkirim. Tersimpan di perangkat") : L("Draft saved on this device", "Draft tersimpan di perangkat"));
     if (!isEdit) { setEditing("time_shift", r); reset(); go("time"); } else reset();
   }
   async function remove() {
@@ -146,8 +152,9 @@ export function UnitForm({ info, go }: { info: PInfo; go: (tab: string) => void 
               <div className="grid grid-cols-3 gap-3">
                 <Field label={L("Start", "Awal")}><Input name="hm_start" type="number" step="0.1" min="0" inputMode="decimal" value={f.hm_start} onChange={e => set("hm_start", e.target.value)} /></Field>
                 <Field label={L("End", "Akhir")}><Input name="hm_end" type="number" step="0.1" min="0" inputMode="decimal" value={f.hm_end} onChange={e => set("hm_end", e.target.value)} /></Field>
-                <Field label={L("Run (h)", "Jalan (jam)")}><Input readOnly value={f.hm_start !== "" && f.hm_end !== "" ? fmtH(Number(f.hm_end) - Number(f.hm_start)) : ""} /></Field>
+                <Field label={L("Run (h)", "Jalan (jam)")}><Input name="hm_run" readOnly value={runH != null ? fmtH(runH) : ""} /></Field>
               </div>
+              {runWarn && <div id="hm-warn" className="rounded-md border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-sm text-warning">{runWarn}</div>}
             </fieldset>
             <Field label={L("Remarks", "Catatan")}><Textarea name="remark" rows={2} value={f.remark} onChange={e => set("remark", e.target.value)} /></Field>
             {isEdit && rec.status !== "draft" && rec.status !== "returned" && <Field label={L("Reason for the change *", "Alasan perubahan *")}><Input name="edit_reason" value={f.edit_reason} onChange={e => set("edit_reason", e.target.value)} /></Field>}

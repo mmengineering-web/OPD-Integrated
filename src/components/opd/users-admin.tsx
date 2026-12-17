@@ -22,12 +22,12 @@ type Result = { step: { projectId: string; label: string; op: string }; status: 
 // Column order and grouping of the matrix (same as the old users-admin page).
 const GROUPS: { label: string; ids: string[] }[] = [
   { label: "Exploration", ids: ["wkm-explo", "cdsm-explo"] },
-  { label: "Production", ids: ["wkm-prod", "bm-prod", "tms-prod"] },
+  { label: "Production", ids: ["wkm-prod", "bm-prod", "tms-prod", "cdsm-prod"] },
   { label: "Head office", ids: ["hub-prod", "hub-explo"] },
 ];
 // Column index where each group starts, so a new site only needs an id in GROUPS (the separators follow).
 const GROUP_START = new Set(GROUPS.reduce<number[]>((a, g, i) => [...a, i === 0 ? 0 : a[i - 1] + GROUPS[i - 1].ids.length], []));
-const SHORT: Record<string, string> = { "wkm-explo": "WKM", "cdsm-explo": "CDSM", "wkm-prod": "WKM", "bm-prod": "BM", "tms-prod": "TMS", "hub-prod": "Prod hub", "hub-explo": "Explo hub" };
+const SHORT: Record<string, string> = { "wkm-explo": "WKM", "cdsm-explo": "CDSM", "wkm-prod": "WKM", "bm-prod": "BM", "tms-prod": "TMS", "cdsm-prod": "CDSM", "hub-prod": "Prod hub", "hub-explo": "Explo hub" };
 const ROLE_SHORT: Record<string, string> = { viewer: "Viewer", data_entry: "Data entry", site_admin: "Site admin", super_admin: "Super admin" };
 /** Role colours. One calm hue (blue = trust) that gets stronger with authority; grey = read only. Green and red are kept for results, so a role never looks like "success" or "danger". */
 const ROLE_TONE: Record<string, string> = {
@@ -213,7 +213,7 @@ function UserDialog({ person, manageable, ctx, onClose, onDone }: { person: Pers
               <div className="flex min-w-0 flex-col gap-1.5">
                 <label htmlFor="m-pw" className="text-sm font-medium">{editing ? "New password (optional)" : "Password"}</label>
                 <span className="flex gap-1.5">
-                  <Input id="m-pw" type={show ? "text" : "password"} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder={editing ? "Leave empty to keep it" : `At least ${MIN_PASSWORD} characters`} aria-describedby="m-pw-hint" />
+                  <Input id="m-pw" type={show ? "text" : "password"} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder={editing ? "Empty keeps it; needed for a new project" : `At least ${MIN_PASSWORD} characters`} aria-describedby="m-pw-hint" />
                   <Button type="button" variant="outline" size="icon" onClick={() => setShow(v => !v)} aria-label={show ? "Hide password" : "Show password"}>{show ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}</Button>
                 </span>
                 <span className="flex items-center justify-between gap-2" id="m-pw-hint">

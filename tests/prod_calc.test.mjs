@@ -112,6 +112,55 @@ assert.equal(C.litresPerEngineHour(180, 9), 20);
 assert.equal(C.litresPerEngineHour(180, 0), null);
 const tb = C.tankBook({ dip_at: T(6), litres: 5000 }, [{ received_at: T(8), litres: 2000 }, { received_at: T(5), litres: 999 }], [{ issued_at: T(9), litres: 300 }, { issued_at: T(10), litres: 200 }]);
 assert.equal(tb.book_l, 6500, 'receipts and issues before the dip are ignored');
+const dips = [{ id: 'd1', tank_code: 'T1', dip_at: T(6), litres: 5000 }, { id: 'd2', tank_code: 'T1', dip_at: T(20), litres: 6400 }, { id: 'x', tank_code: 'T2', dip_at: T(7), litres: 1 }];
+const recs = [{ tank_code: 'T1', received_at: T(8), litres: 2000 }, { tank_code: 'T1', received_at: T(21), litres: 50 }];
+const iss = [{ tank_code: 'T1', issued_at: T(9), litres: 300 }, { tank_code: 'T2', issued_at: T(9), litres: 999 }];
+assert.equal(C.tankBookAt('T1', T(19), dips, recs, iss).book_l, 6700, 'book at a moment: last earlier dip + receipts - issues up to that moment, this tank only');
+assert.equal(C.tankBookAt('T1', T(20), dips, recs, iss, 'd2').book_l, 6700, 'the dip being checked is not its own base');
+assert.equal(C.tankBookAt('T1', T(5), dips, recs, iss), null, 'no earlier dip: no book');
+assert.equal(C.checkDip(6400, { book_l: 6700 }, 2).flag, 'WARN', 'dip 300 L (4.5%) under book: warn at 2%');
+assert.equal(C.checkDip(6650, { book_l: 6700 }, 2).flag, 'OK');
+assert.equal(C.checkDip(10, null, 2).flag, 'OK', 'first dip of a tank has nothing to compare');
+
+// fuel ratio: litres split by each unit's trips; a unit with no trips spreads by the day's trip share
+{
+  const sh = [{ id: 's1', asset_code: 'DT-01' }, { id: 's2', asset_code: 'DT-02' }, { id: 'sx', asset_code: 'EX-01' }];
+  const tr = [
+    { work_date: 'D', contractor_code: 'K1', truck_shift_id: 's1', loader_shift_id: 'sx', material_code: 'overburden', trips: 10, qty: 200 },
+    { work_date: 'D', contractor_code: 'K1', truck_shift_id: 's2', loader_shift_id: 'sx', material_code: 'limonite', trips: 10, qty: 250 },
+  ];
+  const fi = [
+    { work_date: 'D', contractor_code: 'K1', asset_code: 'DT-01', litres: 100 },   // all overburden
+    { work_date: 'D', contractor_code: 'K1', asset_code: 'EX-01', litres: 200 },   // loaded both: 100 + 100
+    { work_date: 'D', contractor_code: 'K1', asset_code: 'DZ-01', litres: 40 },    // no trips: day share 20 + 20
+    { work_date: 'D', contractor_code: 'K2', asset_code: 'DT-09', litres: 30 },    // contractor with no trips
+  ];
+  const fr = C.fuelRatio(fi, tr, sh), get = (c, m) => fr.find(r => r.contractor_code === c && r.material_code === m);
+  assert.equal(get('K1', 'overburden').litres, 220); assert.equal(get('K1', 'overburden').fr, 1.1); assert.equal(get('K1', 'overburden').unit, 'L/BCM');
+  assert.equal(get('K1', 'limonite').litres, 120); assert.equal(get('K1', 'limonite').fr, 0.48); assert.equal(get('K1', 'limonite').unit, 'L/t');
+  assert.equal(get('K2', '').litres, 30, 'fuel of a contractor day with no trips is kept, with no ratio');
+  assert.equal(get('K2', '').fr, null);
+}
+
+// weather from F02: rain and slippery delays per pit, overlaps across units counted once
+{
+  const wcodes = [{ code: 'D-RAIN', category: 'D', delay_code: 'rain' }, { code: 'D-SLIPPERY', category: 'D', delay_code: 'slippery' }, { code: 'HAUL', category: 'E' }];
+  const pitOf = (l) => ({ 'BLK-A1': 'PIT-A', 'BLK-B1': 'PIT-B' }[l] ?? '');
+  const sg = [
+    { asset_code: 'DT-01', activity_code: 'D-RAIN', location_code: 'BLK-A1', start_at: T(8), end_at: T(10) },
+    { asset_code: 'DT-02', activity_code: 'D-RAIN', location_code: 'BLK-A1', start_at: T(9), end_at: T(11) },     // same rain: 8 to 11 = 3 h
+    { asset_code: 'DT-01', activity_code: 'D-SLIPPERY', location_code: 'BLK-A1', start_at: T(11), end_at: T(12.5) },
+    { asset_code: 'DT-03', activity_code: 'D-RAIN', location_code: 'BLK-B1', start_at: T(14), end_at: T(15) },
+    { asset_code: 'DT-04', activity_code: 'HAUL', location_code: 'BLK-A1', start_at: T(6), end_at: T(8) },        // not weather
+    { asset_code: 'DT-05', activity_code: 'D-RAIN', location_code: '', start_at: T(6), end_at: T(7) },            // no location
+  ];
+  const wh = C.weatherHours(C.weatherFromLog(sg, wcodes, pitOf));
+  assert.equal(wh['PIT-A'].rain_h, 3, 'rain logged by two units at the same time counts once');
+  assert.equal(wh['PIT-A'].slippery_h, 1.5);
+  assert.equal(wh['PIT-A'].units, 2);
+  assert.equal(wh['PIT-B'].rain_h, 1);
+  assert.equal(wh[''].rain_h, 1, 'a delay with no location is kept under no pit');
+}
 
 // plan side: same rule as the Excel calendar (EWH does not subtract others; total delay does)
 const spo = { shifts_per_day: 2, hours_per_shift: 12, breakdown_hours: 2, slippery_factor: 0.5, delays: { daily_meeting: 15, rest_meal: 60, friday_pray: 60, survey_gc: 30 } };

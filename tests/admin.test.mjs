@@ -33,7 +33,7 @@ test("role mapping per project type, and which function handles it", () => {
 
 test("manageable projects: only those where the caller is an active super admin", () => {
   const a = access({ ...ALL, "bm-prod": rec("ok", "site_admin"), "tms-prod": rec("invalid", null), "hub-explo": rec("unreachable", null) });
-  assert.deepEqual(manageableProjects(PROJECTS, a).map((p) => p.id).sort(), ["cdsm-explo", "hub-prod", "wkm-explo", "wkm-prod"]);
+  assert.deepEqual(manageableProjects(PROJECTS, a).map((p) => p.id).sort(), ["cdsm-explo", "cdsm-prod", "hub-prod", "wkm-explo", "wkm-prod"]);
 });
 
 const listings = {
@@ -93,6 +93,16 @@ test("plan: nothing changed is an error; same role is not an update", () => {
   assert.deepEqual(r.steps.map((s) => s.projectId + ":" + s.op), ["wkm-explo:update"], "explo cell is data_entry, so it moves to viewer; the prod cell already is viewer");
   const same = planUser({ person: ana, want: { email: ana.email, name: "Ana", role: "viewer", password: "", projects: ["wkm-prod"] }, ctx: ctx(["wkm-prod"]) });
   assert.deepEqual(same.errors, ["Nothing to change."]);
+});
+
+test("plan: adding a project to an existing person needs a password (it cannot be copied over)", () => {
+  const ana = buildMatrix(listings).find((p) => p.email === "ana@can.co");
+  const want = { email: ana.email, name: "Ana", role: "viewer", password: "", projects: ["wkm-prod", "cdsm-prod"] };
+  const none = planUser({ person: ana, want, ctx: ctx(["wkm-prod", "cdsm-prod"]) });
+  assert.match(none.errors.join(" "), /Type a password to create the account in CDSM production/);
+  const typed = planUser({ person: ana, want: { ...want, password: "0123456789" }, ctx: ctx(["wkm-prod", "cdsm-prod"]) });
+  assert.deepEqual(typed.errors, []);
+  assert.deepEqual(typed.steps.map((s) => s.projectId + ":" + s.op), ["wkm-prod:reset", "cdsm-prod:create"]);
 });
 
 test("guards: cannot delete yourself; last super admin cannot be removed or demoted", () => {

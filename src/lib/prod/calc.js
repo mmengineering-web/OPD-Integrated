@@ -172,6 +172,107 @@ export function tankBook(dip, receipts, issues) {
   return { dip_l: dip.litres, received_l: rec, issued_l: iss, book_l: dip.litres + rec - iss };
 }
 
+/** Tank book at a moment: the last dip before `at` plus receipts minus issues between that dip and `at` (K10).
+ *  Returns null when the tank has no earlier dip. `skipId` leaves out the row being edited. */
+export function tankBookAt(tank, at, dips, receipts, issues, skipId) {
+  const t = ms(at), mine = (r) => r.tank_code === tank && !r.is_deleted && (skipId == null || r.id !== skipId);
+  const dip = dips.filter((d) => mine(d) && ms(d.dip_at) < t).sort((a, b) => ms(b.dip_at) - ms(a.dip_at))[0];
+  if (!dip) return null;
+  const before = (k) => (r) => ms(r[k]) <= t;
+  return tankBook(dip, receipts.filter(mine).filter(before('received_at')), issues.filter(mine).filter(before('issued_at')));
+}
+
+/** Dip against book (K10). tolPct from the site setting fuel_tank_tolerance_pct. */
+export function checkDip(measured_l, book, tolPct) {
+  if (!book) return { diff_l: null, diff_pct: null, flag: 'OK' };
+  const diff = measured_l - book.book_l;
+  const pctv = book.book_l > 0 ? r1((100 * diff) / book.book_l) : null;
+  return { diff_l: r1(diff), diff_pct: pctv, flag: Math.abs(diff) > (tolPct / 100) * Math.max(book.book_l, 1) ? 'WARN' : 'OK' };
+}
+
+/** Fuel ratio (FR) per contractor, day and material: litres of fuel per BCM of overburden or per tonne of ore.
+ *  Common practice in Indonesian nickel laterite: FR = fuel used / material moved, overburden in L/BCM, ore in L/t.
+ *  Each issue's litres go to the materials its unit moved that day, by trip share (truck or loader of the trip).
+ *  A unit with no trips (dozer, grader, water truck) is spread by the contractor's trip share for the day.
+ *  Litres of a contractor day with no trips at all are returned with material_code '' and fr null. */
+export function fuelRatio(issues, trips, shifts) {
+  const assetOf = new Map((shifts || []).map((s) => [s.id, s.asset_code]));
+  const days = new Map();
+  const day = (d, c) => { const k = `${d}|${c}`; if (!days.has(k)) days.set(k, { work_date: d, contractor_code: c, qty: {}, mat: {}, unit: new Map(), litres: {}, loose: 0 }); return days.get(k); };
+  const add = (o, k, v) => { o[k] = (o[k] || 0) + v; };
+  for (const t of trips || []) {
+    if (t.is_deleted) continue;
+    const g = day(t.work_date, t.contractor_code);
+    add(g.qty, t.material_code, t.qty ?? tripQty(t.trips, t.factor_used) ?? 0);
+    add(g.mat, t.material_code, t.trips);
+    for (const id of [t.truck_shift_id, t.loader_shift_id]) {
+      const a = assetOf.get(id); if (!a) continue;
+      if (!g.unit.has(a)) g.unit.set(a, {});
+      add(g.unit.get(a), t.material_code, t.trips);
+    }
+  }
+  for (const f of issues || []) {
+    if (f.is_deleted) continue;
+    const g = day(f.work_date, f.contractor_code);
+    const share = g.unit.get(f.asset_code) || g.mat;
+    const n = Object.values(share).reduce((a, v) => a + v, 0);
+    if (!n) { g.loose += f.litres; continue; }
+    for (const [m, v] of Object.entries(share)) add(g.litres, m, (f.litres * v) / n);
+  }
+  const out = [];
+  for (const g of days.values()) {
+    for (const m of Object.keys(g.qty)) {
+      const l = g.litres[m] || 0, q = g.qty[m];
+      out.push({ work_date: g.work_date, contractor_code: g.contractor_code, material_code: m, litres: r1(l), qty: r3(q), unit: m === 'overburden' ? 'L/BCM' : 'L/t', fr: q > 0 && l > 0 ? r2(l / q) : null });
+    }
+    if (g.loose) out.push({ work_date: g.work_date, contractor_code: g.contractor_code, material_code: '', litres: r1(g.loose), qty: 0, unit: '', fr: null });
+  }
+  return out;
+}
+
+// ---- weather (F05: hours from the F02 time log) -----------------------------------------------------------------------
+
+/** Merge [start, end] periods (ms) so overlapping ones are counted once. */
+function mergePeriods(ps) {
+  const out = [];
+  for (const [a, b] of [...ps].sort((x, y) => x[0] - y[0])) {
+    const last = out[out.length - 1];
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b); else out.push([a, b]);
+  }
+  return out;
+}
+
+/** Rain and slippery hours per pit (overlaps counted once, so five units waiting out the same rain give one rain period). */
+export function weatherHours(events) {
+  const g = new Map();
+  for (const e of events || []) {
+    if (e.is_deleted) continue;
+    const k = `${e.location_code}|${e.kind}`;
+    if (!g.has(k)) g.set(k, []);
+    g.get(k).push([ms(e.start_at), ms(e.end_at)]);
+  }
+  const out = {};
+  for (const [k, ps] of g) {
+    const [pit, kind] = k.split('|');
+    out[pit] = out[pit] || { rain_h: 0, slippery_h: 0, units: 0 };
+    out[pit][`${kind}_h`] = r2(mergePeriods(ps).reduce((a, [x, y]) => a + (y - x) / MS_H, 0));
+  }
+  for (const pit of Object.keys(out)) out[pit].units = new Set((events || []).filter((e) => !e.is_deleted && e.location_code === pit && e.asset_code).map((e) => e.asset_code)).size;
+  return out;
+}
+
+/** Rain and slippery periods taken from F02: every time-log segment whose code is the rain or slippery delay.
+ *  segments carry asset_code; pitOf(location_code) gives the pit ('' when the segment has no location). */
+export function weatherFromLog(segments, codes, pitOf = () => '') {
+  const cm = codeMap(codes), out = [];
+  for (const s of segments || []) {
+    if (s.is_deleted) continue;
+    const kind = cm.get(s.activity_code)?.delay_code;
+    if (kind === 'rain' || kind === 'slippery') out.push({ location_code: pitOf(s.location_code), kind, start_at: s.start_at, end_at: s.end_at, asset_code: s.asset_code });
+  }
+  return out;
+}
+
 // ---- plan side (calendar and SPO) --------------------------------------------------------
 
 /** MOHH, planned breakdown, planned delay and planned EWH for one contractor day.

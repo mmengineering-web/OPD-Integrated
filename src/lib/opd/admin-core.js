@@ -113,6 +113,10 @@ export function planUser({ person, want, ctx }) {
       steps.push({ projectId: p.id, op: 'delete', label: `Delete account in ${p.name}`, user_id: cell.user_id, email });
     }
   }
+  // a project only keeps a hash of the password, so an existing person's password cannot be copied to a newly ticked project
+  if (person && !pw && steps.some((s) => s.op === 'create')) {
+    errors.push(`Type a password to create the account in ${steps.filter((s) => s.op === 'create').map((s) => byId.get(s.projectId).name).join(', ')}. Passwords cannot be copied between projects; type the current one to keep a single password.`);
+  }
   if (steps.some((s) => s.op === 'delete') && !ctx.confirmRemove) errors.push('Tick the confirmation box: removing an account cannot be undone.');
   if (!errors.length && steps.length === 0) errors.push('Nothing to change.');
   return { errors, steps };
