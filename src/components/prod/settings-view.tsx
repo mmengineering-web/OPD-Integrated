@@ -34,6 +34,9 @@ export const DEFS: Record<string, TableDef> = {
   material: listDef("material", L("Materials", "Material"), L("What a truck can carry. Truck factors are set per material.", "Material yang diangkut truck. Faktor truck diatur per material.")),
   asset_group: listDef("asset_group", L("Unit groups", "Grup unit"), L("Groups used for availability figures (all dump trucks, all excavators ...).", "Grup untuk angka availability (semua dump truck, semua excavator ...).")),
   truck_type: listDef("truck_type", L("Truck types", "Tipe truck"), L("Create each truck type once (for example HD785, 8x4 hired). Units and Truck factors pick from this list, so a typo cannot break production.", "Buat tiap tipe truck sekali (misalnya HD785, 8x4 sewa). Unit dan Faktor truck memilih dari daftar ini, sehingga salah ketik tidak merusak produksi.")),
+  hazard_category: listDef("hazard_category", L("Hazard categories", "Kategori hazard"), L("Categories for hazard reports (F08).", "Kategori untuk laporan hazard (F08).")),
+  mp_role: listDef("mp_role", L("Manpower roles", "Jabatan manpower"), L("Roles counted in the manpower form (F09).", "Jabatan yang dihitung di form manpower (F09).")),
+  work_category: listDef("work_category", L("Work categories", "Kategori pekerjaan"), L("Categories for works progress (F09).", "Kategori untuk progres pekerjaan (F09).")),
   assets: {
     tbl: "pd_asset", title: L("Units", "Unit"), hint: L("Every machine and vehicle that gets a shift record.", "Setiap alat dan kendaraan yang punya catatan shift."), pk: ["asset_code"], extraTables: ["pd_list_item"],
     fields: [{ k: "asset_code", label: L("Unit code", "Kode unit"), required: true, upper: true, hint: "DT-01, EXC-02 ..." },
@@ -131,7 +134,7 @@ export const DEFS: Record<string, TableDef> = {
 
 // Same layout as Exploration Settings: one card with the main pills, a second card for "Others".
 const TOP = ["contractor", "foremen", "locations", "truck_type", "assets", "others"];
-const OTHERS = ["operators", "shift", "material", "asset_group", "codes", "factors", "tanks", "opening", "spo", "spoDelay", "calendar", "plan", "rules"];
+const OTHERS = ["operators", "shift", "material", "asset_group", "codes", "factors", "tanks", "opening", "spo", "spoDelay", "calendar", "plan", "hazard_category", "mp_role", "work_category", "rules"];
 
 export function Pills({ items, cur, on, label }: { items: [string, string][]; cur: string; on: (k: string) => void; label: string }) {
   return (
@@ -160,6 +163,8 @@ function RulesEditor({ info }: { info: PInfo }) {
     { k: "ma_target_pct", label: L("MA target (%)", "Target MA (%)") },
     { k: "ua_target_pct", label: L("UA target (%)", "Target UA (%)") },
     { k: "eu_target_pct", label: L("EU target (%)", "Target EU (%)") },
+    { k: "gc_min_increments", label: L("Sample: minimum increments", "Sampel: increment minimum"), hint: L("A sample with fewer increments warns (sampling plan). Starting value 10 is a placeholder.", "Sampel dengan increment lebih sedikit diberi peringatan (rencana sampling). Nilai awal 10 hanya contoh.") },
+    { k: "assay_wait_days", label: L("Assay waiting limit (days)", "Batas tunggu assay (hari)"), hint: L("A sample waiting longer for its assay is flagged.", "Sampel yang menunggu assay lebih lama diberi tanda.") },
   ];
   async function save() {
     const { D } = await prod();

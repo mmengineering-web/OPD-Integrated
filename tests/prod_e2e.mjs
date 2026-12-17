@@ -198,6 +198,81 @@ await page.selectOption("select[name=shift_code]", "DAY"); await page.selectOpti
 await page.fill("input[name=time]", "18:00"); await page.fill("input[name=mm]", "12.5"); await page.click("#b-save"); await page.waitForTimeout(500);
 ok(/12\.5 mm/.test(await page.textContent("#weather-mm")) && !/check this/.test(await page.textContent("#msgs")), "rain gauge 12.5 mm saved, no warning (F02 has rain that date)");
 
+// ---- F06 samples and lab
+const msgs = () => page.textContent("#msgs");
+await page.locator('[data-t="samples"]').first().click(); await page.waitForSelector("#f-sample"); await page.waitForTimeout(400);
+await page.selectOption("select[name=shift_code]", "DAY"); await page.fill("input[name=sample_no]", "gc-001"); await page.selectOption("select[name=location_code]", "BLK-1");
+await page.fill("input[name=increments]", "5"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/below the sampling plan/.test(await msgs()), "sample with 5 increments: saved with a warning (plan 10)");
+ok(/GC-001/.test(await page.textContent("main")) && /1/.test(await page.textContent("#wa-tiles")), "sample number upper-cased; one sample waits for its assay");
+await page.selectOption("select[name=shift_code]", "DAY"); await page.fill("input[name=sample_no]", "GC-001"); await page.selectOption("select[name=location_code]", "BLK-1"); await page.fill("input[name=increments]", "12");
+await page.click("#b-save"); await page.waitForTimeout(300);
+ok(/already used/.test(await msgs()), "a second sample with the same number is refused");
+await page.locator('[data-s="assay"]').click(); await page.waitForSelector("#f-assay");
+{ const v = await page.locator("select[name=sample_id] option").evaluateAll(o => o.map(x => [x.value, x.textContent])); await page.selectOption("select[name=sample_id]", v.find(x => /GC-001/.test(x[1]))[0]); }
+await page.fill("input[name=ni_pct]", "140");
+ok(await page.locator("input[name=ni_pct]").evaluate(e => !e.validity.valid), "a grade above 100 % is refused (field limit)");
+await page.fill("input[name=ni_pct]", "4.5"); await page.fill("input[name=sio2_pct]", "40"); await page.fill("input[name=mgo_pct]", "20");
+ok(/2/.test(await page.textContent("#f-assay")), "Si/MgO is calculated (40 / 20 = 2)");
+await page.fill("input[name=moisture_pct]", "30"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/above 4%/.test(await msgs()), "Ni 4.5 %: saved with a warning");
+ok(/Waiting assay\D*0/.test(await page.textContent("#wa-tiles")), "the sample no longer waits for an assay");
+
+// ---- F07 stockpile survey
+await page.locator('[data-t="stock"]').first().click(); await page.waitForSelector("#f-stock"); await page.waitForTimeout(400);
+await page.selectOption("select[name=stockpile_code]", "STK-1"); await page.selectOption("select[name=grade_class]", "LGO"); await page.fill("input[name=survey_t]", "1");
+ok(/ t/.test(await page.textContent("#stock-live")), "live strip shows the book of STK-1 LGO from the trips");
+await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/differs from the book/.test(await msgs()), "survey far from the book: saved with a warning");
+ok(/STK-1/.test(await page.textContent("#stock-state")), "book and survey table lists STK-1");
+await page.selectOption("select[name=stockpile_code]", "STK-1"); await page.selectOption("select[name=grade_class]", "LGO"); await page.fill("input[name=survey_t]", "2"); await page.click("#b-save"); await page.waitForTimeout(300);
+ok(/already has a survey on this date/.test(await msgs()), "a second survey of the same pile, class and date is refused");
+
+// ---- F08 HSE and hazard
+await page.locator('[data-t="hse"]').first().click(); await page.waitForSelector("#f-hse"); await page.waitForTimeout(400);
+await page.selectOption("select[name=shift_code]", "DAY"); await page.fill("input[name=lost_time]", "1"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/HSE officer and KTT/.test(await msgs()), "a lost time injury above 0: saved with the report-now warning");
+await page.selectOption("select[name=shift_code]", "DAY"); await page.click("#b-save"); await page.waitForTimeout(300);
+ok(/already has HSE counts/.test(await msgs()), "a second count row for the same date and shift is refused");
+await page.locator('[data-s="hazard"]').click(); await page.waitForSelector("#f-hazard");
+await page.locator("#f-hazard").evaluate(f => f.noValidate = true);
+await page.click("#b-save"); await page.waitForTimeout(300);
+{ const m = await msgs(); ok(/Enter who owns/.test(m) && /due date/.test(m) && /corrective action/.test(m), "hazard without owner, due date and action is refused (P8)"); }
+await page.selectOption("select[name=shift_code]", "DAY"); await page.selectOption("select[name=location_code]", "BLK-1"); await page.selectOption("select[name=category]", "ROAD");
+await page.selectOption("select[name=risk_level]", "medium"); await page.fill("textarea[name=description]", "Soft road edge"); await page.fill("textarea[name=action]", "Add berm");
+await page.fill("input[name=owner]", "Budi"); await page.fill("input[name=due_date]", new Date().toLocaleDateString("sv")); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/1 open/.test(await page.textContent("#hz-open")), "hazard saved: 1 open hazard");
+
+// ---- F09 manpower and works
+await page.locator('[data-t="manpower"]').first().click(); await page.waitForSelector("#f-manpower"); await page.waitForTimeout(400);
+await page.selectOption("select[name=shift_code]", "DAY"); await page.selectOption("select[name=contractor_code]", "K1"); await page.selectOption("select[name=role_code]", "OPERATOR");
+await page.fill("input[name=headcount]", "5"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/5/.test(await page.textContent("#mp-day")), "manpower: K1 total 5 for the date and shift");
+await page.locator('[data-s="works"]').click(); await page.waitForSelector("#f-works");
+const yday = new Date(Date.now() - 864e5).toLocaleDateString("sv");
+await page.fill("input[name=work_date]", yday); await page.selectOption("select[name=location_code]", "BLK-1"); await page.fill("input[name=work_item]", "Haul road"); await page.selectOption("select[name=category]", "ROAD");
+await page.fill("input[name=progress_pct]", "50"); await page.click("#b-save"); await page.waitForTimeout(500);
+await page.fill("input[name=work_date]", new Date().toLocaleDateString("sv")); await page.selectOption("select[name=location_code]", "BLK-1"); await page.fill("input[name=work_item]", "haul road"); await page.selectOption("select[name=category]", "ROAD");
+ok(/50%/.test(await page.textContent("#works-live")), "works: last progress (50 %) shows while typing");
+await page.fill("input[name=progress_pct]", "140");
+ok(await page.locator("input[name=progress_pct]").evaluate(e => !e.validity.valid), "progress above 100 % is refused (field limit)");
+await page.fill("input[name=progress_pct]", "40"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/went down/.test(await msgs()), "progress lower than last time: saved with a warning");
+
+// ---- F10 daily foreman report and submit
+await page.locator('[data-t="report"]').first().click(); await page.waitForSelector("#rep-entries"); await page.waitForTimeout(600);
+ok(/limonite/.test(await page.textContent("#rep-prod")), "report: production from the trips");
+ok(/DT/.test(await page.textContent("#rep-avail")), "report: availability per unit group");
+ok(/Rain/.test(await page.textContent("#rep-delays")), "report: delays from the time log");
+ok(/HSE officer and KTT/.test(await page.textContent("#rep-hse-alert")), "report: the lost time injury is flagged");
+const nDraft = Number((await page.textContent("#b-submit-day")).match(/\d+/)?.[0] ?? 0);
+ok(nDraft > 0, `report: ${nDraft} drafts ready to submit`);
+await page.click("#b-submit-day"); await page.getByRole("button", { name: "Submit", exact: true }).click(); await page.waitForTimeout(800);
+ok(/entries submitted/.test(await page.textContent("#toasts")), "submit the day: drafts become submitted");
+{ const t = await page.textContent("#b-submit-day"); ok(!/Submit \d/.test(t) || (await page.locator("#rep-held").count()) > 0, "no drafts left to submit (except held ones)"); }
+await page.locator('[data-t="samples"]').first().click(); await page.locator('[data-s="sample"]').click(); await page.waitForSelector("#f-sample"); await page.waitForTimeout(400);
+ok(/Submitted/.test(await page.textContent("main")), "the sample now shows as Submitted");
+
 // language switch to Indonesian
 await page.click("#b-lang"); await page.waitForLoadState("load"); await page.waitForSelector("#local-strip");
 ok(/Mode uji lokal/.test(await page.textContent("#local-strip")), "language switch: the page turns Indonesian");

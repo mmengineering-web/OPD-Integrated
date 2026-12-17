@@ -28,7 +28,7 @@ This file is the one-page memory of the project. Detail lives in the other docs;
 | `wkm-prod` | WKM production | `wjwiyxlcbvwbfodxoczz` | `public.op_profile` | `op-admin-users` | none | `sb-opd-wkm-prod` |
 | `bm-prod` | BM production | `ucotnmgvkmpfvmqeksxy` | `public.op_profile` | `op-admin-users` | none | `sb-opd-bm-prod` |
 | `tms-prod` | TMS production | `vsrnpmmwpvykaegwikap` | `public.op_profile` | `op-admin-users` | none | `sb-opd-tms-prod` |
-| `cdsm-prod` | CDSM production (Entry forms, schema `prod_01` to `prod_06`). In `config.js` for sign-in and Users; the forms stay in local test mode (`src/lib/prod/sites.js`) until CDSM is removed there | `hjeikvycwiektvcmfdfk` | `public.op_profile` | `op-admin-users` | none | `sb-opd-cdsm-prod` |
+| `cdsm-prod` | CDSM production (Entry forms, schema `prod_01` to `prod_07`). In `config.js` for sign-in and Users; the forms stay in local test mode (`src/lib/prod/sites.js`) until CDSM is removed there | `hjeikvycwiektvcmfdfk` | `public.op_profile` | `op-admin-users` | none | `sb-opd-cdsm-prod` |
 | `wkm-explo` | WKM exploration | `yjhjlyeckoljhzjkxmmh` | `public.exp_profile` | `exp-admin-users` | none | `sb-exp-WKM` |
 | `cdsm-explo` | CDSM exploration | `tebzrlygodzdtkytrzrp` | `public.exp_profile` | `exp-admin-users` | none | `sb-exp-CDSM` |
 
@@ -323,7 +323,7 @@ The stub (`tests/stub_supabase.mjs`) supports `functions.invoke`, `window.__fnDb
 | `docs/GO_LIVE_RUNBOOK.md` | Compare week, go-live and rollback per production site (step 4.5) |
 | `docs/PHONE_TESTS.md` | Phone test checklist |
 | `supabase/sql/op_profile.sql` | Role table for production projects |
-| `supabase/sql/prod_01` to `prod_06` | Production forms schema: settings, fleet model, rain gauge, starter data, security fixes, sync (`pd_push_shift`, table grants). Run after `op_profile.sql`, in order |
+| `supabase/sql/prod_01` to `prod_07` | Production forms schema: settings, fleet model, rain gauge, starter data, security fixes, sync (`pd_push_shift`, table grants), F06 to F09 tables (samples, assays, HSE counts, hazards, manpower, works progress). Run after `op_profile.sql`, in order |
 | `supabase/functions/op-admin-users/index.ts` | Admin Edge Function |
 
 - **UX (23 Nov 2026):** colour meaning, masks, button wording, spacing and short labels are fixed in `docs/UX_RULES.md`. Menu names: Users, Uploads, Guides, Data Entry, Maps, Requests, Tools. The page search (Ctrl/Cmd+K) is hidden in the Exploration app, which has its own palette.

@@ -49,7 +49,23 @@ export const DEFAULT_LISTS = {
   shift: [{ code: 'DAY', label: 'Day' }, { code: 'NIGHT', label: 'Night' }],
   material: [{ code: 'overburden', label: 'Overburden' }, { code: 'limonite', label: 'Limonite' }, { code: 'saprolite', label: 'Saprolite' }, { code: 'waste', label: 'Waste' }, { code: 'soil', label: 'Soil' }, { code: 'quarry', label: 'Quarry' }],
   asset_group: [{ code: 'EXC', label: 'Excavator' }, { code: 'DT', label: 'Dump truck' }, { code: 'DOZER', label: 'Dozer' }, { code: 'GRADER', label: 'Grader' }, { code: 'COMPAC', label: 'Compactor' }, { code: 'BREAKER', label: 'Breaker' }, { code: 'FT', label: 'Fuel truck' }, { code: 'WT', label: 'Water truck' }, { code: 'LV', label: 'Light vehicle' }, { code: 'LT', label: 'Light tower' }],
+  hazard_category: [{ code: 'UNSAFE_ACT', label: 'Unsafe act' }, { code: 'UNSAFE_COND', label: 'Unsafe condition' }, { code: 'ROAD', label: 'Road and traffic' }, { code: 'EQUIPMENT', label: 'Equipment' }, { code: 'ENVIRONMENT', label: 'Environment' }, { code: 'OTHER', label: 'Other' }],
+  mp_role: [{ code: 'MANAGER', label: 'Manager' }, { code: 'SPT', label: 'Superintendent' }, { code: 'SPV', label: 'Supervisor' }, { code: 'FOREMAN', label: 'Foreman' }, { code: 'OPERATOR', label: 'Operator' }, { code: 'DRIVER', label: 'Driver' }, { code: 'MECHANIC', label: 'Mechanic' }, { code: 'HELPER', label: 'Helper' }, { code: 'OTHER', label: 'Other' }],
+  work_category: [{ code: 'ROAD', label: 'Road' }, { code: 'BRIDGE', label: 'Bridge' }, { code: 'JETTY', label: 'Jetty' }, { code: 'STOCKPILE', label: 'Stockpile pad (ETO / EFO)' }, { code: 'BUILDING', label: 'Building' }, { code: 'INFRA', label: 'Infrastructure' }, { code: 'OTHER', label: 'Other' }],
 };
+
+// F06 to F09 fixed choices (the server checks the same values)
+export const SAMPLE_TYPES = [{ code: 'GC', en: 'Grade control', id: 'Grade control' }, { code: 'STOCKPILE', en: 'Stockpile', id: 'Stockpile' }, { code: 'DUPLICATE', en: 'Field duplicate', id: 'Duplikat lapangan' }];
+export const ASSAY_FIELDS = [['moisture_pct', 'MC'], ['ni_pct', 'Ni'], ['fe_pct', 'Fe'], ['co_pct', 'Co'], ['mgo_pct', 'MgO'], ['sio2_pct', 'SiO2']];
+export const RISK_LEVELS = [{ code: 'low', en: 'Low', id: 'Rendah' }, { code: 'medium', en: 'Medium', id: 'Sedang' }, { code: 'high', en: 'High', id: 'Tinggi' }, { code: 'extreme', en: 'Extreme', id: 'Ekstrem' }];
+export const REPAIR_STATUS = [{ code: 'open', en: 'Open', id: 'Terbuka' }, { code: 'in_progress', en: 'In progress', id: 'Dikerjakan' }, { code: 'closed', en: 'Closed', id: 'Selesai' }];
+/** HSE daily counts. `alert`: above 0 must reach the HSE officer and KTT at once (v2 rule 4.4). */
+export const HSE_COUNTS = [
+  { k: 'near_miss', en: 'Near miss', id: 'Near miss' }, { k: 'first_aid', en: 'First aid injury', id: 'Cedera P3K' },
+  { k: 'medical_treatment', en: 'Medical treatment injury', id: 'Cedera perawatan medis' }, { k: 'lost_time', en: 'Lost time injury', id: 'Cedera hilang waktu kerja', alert: true },
+  { k: 'property_damage', en: 'Property damage', id: 'Kerusakan properti' }, { k: 'fire_case', en: 'Fire case', id: 'Kebakaran', alert: true },
+  { k: 'env_case', en: 'Environmental case', id: 'Kasus lingkungan', alert: true }, { k: 'fatality', en: 'Fatality', id: 'Fatality', alert: true },
+];
 
 export const DEFAULT_SETTINGS = {
   hm_tolerance_pct: 10,        // hour meter against logged engine hours
@@ -62,6 +78,8 @@ export const DEFAULT_SETTINGS = {
   ma_target_pct: 85,
   ua_target_pct: 80,
   eu_target_pct: 70,
+  gc_min_increments: 10,       // F06: fewer increments than this warns (sampling plan; placeholder until the site sets it)
+  assay_wait_days: 3,          // F06: a sample waiting longer than this for its assay is flagged (C7)
 };
 
 // Which forms a site can switch on. A foreman sees the forms his role and his profile allow.

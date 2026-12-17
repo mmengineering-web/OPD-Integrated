@@ -26,10 +26,10 @@ export async function openProdSite(site: string) {
   if (!(await db.pd_activity_code.count())) {
     await db.pd_activity_code.bulkPut(defs.DEFAULT_ACTIVITY_CODES.map(({ en, id, ...r }: any) => ({ ...r, label: en })));   // eslint-disable-line @typescript-eslint/no-unused-vars
   }
-  if (!(await db.pd_list_item.count())) {
-    const rows = Object.entries(defs.DEFAULT_LISTS).flatMap(([k, items]: any) => items.map((x: any, i: number) => ({ list_key: k, code: x.code, label: x.label, parent_code: null, sort_order: (i + 1) * 10, is_active: true })));
-    await db.pd_list_item.bulkPut(rows);
-  }
+  // a starter list is added when the site has none of it yet (a list added in a later version reaches older devices too)
+  const haveLists = new Set((await db.pd_list_item.toArray()).map((r: any) => r.list_key));
+  const rows = Object.entries(defs.DEFAULT_LISTS).filter(([k]) => !haveLists.has(k)).flatMap(([k, items]: any) => items.map((x: any, i: number) => ({ list_key: k, code: x.code, label: x.label, parent_code: null, sort_order: (i + 1) * 10, is_active: true })));
+  if (rows.length) await db.pd_list_item.bulkPut(rows);
   const have = new Set((await db.pd_setting.toArray()).map((r: any) => r.key));
   const miss = Object.entries(defs.DEFAULT_SETTINGS).filter(([k]) => !have.has(k)).map(([k, v]) => ({ key: k, value: String(v) }));
   if (miss.length) await db.pd_setting.bulkPut(miss);

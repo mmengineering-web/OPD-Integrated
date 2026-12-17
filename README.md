@@ -246,7 +246,7 @@ Behaviour notes:
 - **Purge on logout:** `purgeServerData()` deletes cached collars, progress, hours, surveys, samples, assays and photos that are not waiting in the outbox. Reference data (rigs, prospects, codes, settings) and uploaded map layers stay.
 - **Service worker:** `public/sw.template.js` becomes `out/sw.js` with a content-hash cache name (`opd-<hash>`). It caches each page under its own path, falls back to `/` offline, removes old `exp-pwa-*` caches and shows "A new version is ready" after a release.
 - **iOS limits:** no background sync, and Safari may clear site data after about 7 days without use. Ask iPhone users to sync before a long break.
-- **Production Entry (`/production/entry/`):** Dexie `production_<SITE>`, one database per site. `src/lib/prod/sync.js` sends the outbox in key order (settings, then each unit shift with its time segments through the `pd_push_shift` RPC in one transaction, then trips, fuel and rain gauge), then pulls all settings and the entries of the last 14 days. A row the server refuses stays queued with the server's message and is listed above the form; the rest still go. `src/lib/prod-sync.ts` runs it on open, after a save, when back online and every 5 minutes; the header chip sends on tap. Sites in `LOCAL_TEST_SITES` (`src/lib/prod/sites.js`) never sync.
+- **Production Entry (`/production/entry/`):** forms F01 to F10: unit shift, time log, trips, fuel, weather (rain gauge), samples and lab results, stockpile survey, HSE counts and hazards, manpower and works progress, and the daily foreman report (a summary of one date and shift that submits its drafts; a unit shift without hour meter readings is held back). Dexie `production_<SITE>`, one database per site. `src/lib/prod/sync.js` sends the outbox in key order (settings, then each unit shift with its time segments through the `pd_push_shift` RPC in one transaction, then trips, fuel, rain gauge, survey, samples and assays, HSE counts, hazards, manpower and works progress), then pulls all settings and the entries of the last 14 days. A row the server refuses stays queued with the server's message and is listed above the form; the rest still go. `src/lib/prod-sync.ts` runs it on open, after a save, when back online and every 5 minutes; the header chip sends on tap. Sites in `LOCAL_TEST_SITES` (`src/lib/prod/sites.js`) never sync.
 
 ---
 
@@ -280,7 +280,7 @@ OPD/
 ├─ README.md                    this file
 ├─ docs/                        handbook, context, upload module, Phase 4 design, cutover, phone tests, UX rules
 ├─ supabase/
-│   ├─ sql/                     op_profile.sql, etl_01 to etl_06, prod_01 to prod_06 (run per site project, in order)
+│   ├─ sql/                     op_profile.sql, etl_01 to etl_06, prod_01 to prod_07 (run per site project, in order)
 │   └─ functions/op-admin-users Edge Function (user administration)
 ├─ public/
 │   ├─ etl/                     upload reader: worker, manifest (version), Python parsers, site configs, wheels

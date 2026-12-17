@@ -9,7 +9,7 @@ import { PageSkeleton } from "../opd/app-frame";
 import { Breadcrumb } from "../opd/breadcrumb";
 import { ToastProvider } from "../toast";
 import { ConfirmProvider } from "../confirm";
-import { Card, CardDescription, CardHeader, CardTitle } from "../ui/card";
+import { Card } from "../ui/card";
 import { Button } from "../ui/button";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../ui/command";
 import { UnitForm } from "./unit-form";
@@ -17,6 +17,11 @@ import { TimeForm } from "./time-form";
 import { TripForm } from "./trip-form";
 import { FuelForm } from "./fuel-form";
 import { WeatherForm } from "./weather-form";
+import { SamplesForm } from "./samples-form";
+import { StockForm } from "./stock-form";
+import { HseForm } from "./hse-form";
+import { ManpowerForm } from "./manpower-form";
+import { ReportForm } from "./report-form";
 import { SettingsView } from "./settings-view";
 import { PROJECTS } from "@/lib/opd/config.js";
 import { ROLE_LABEL, canEditMaster, canInput, isConfigured, projectAccess } from "@/lib/opd/auth-core.js";
@@ -34,17 +39,19 @@ type SiteRow = { site: string; configured: boolean; usable: boolean; role: strin
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = { Truck, Timer, Route, Fuel, CloudRain, FlaskConical, Layers, ShieldAlert, Users, ClipboardList, Settings };
 const Ico = ({ name, className }: { name: string; className?: string }) => { const C = ICONS[name] ?? Layers; return <C className={className} />; };
 
-// one entry per form (F01 to F10) plus Settings. `ready` forms exist; the others show where they sit in the build order.
-const TABS: { key: string; label: string; group: string; icon: string; ready: boolean; admin?: boolean }[] = [
-  ...FORMS.map((f: any, i: number) => ({ key: f.key, label: `${f.code} · ${L(f.en, f.id)}`, group: L("Input", "Input"), ready: ["unit", "time", "trips", "fuel", "weather"].includes(f.key), icon: ["Truck", "Timer", "Route", "Fuel", "CloudRain", "FlaskConical", "Layers", "ShieldAlert", "Users", "ClipboardList"][i] })),
-  { key: "settings", label: L("Settings", "Pengaturan"), group: L("System", "Sistem"), icon: "Settings", ready: true, admin: true },
+// one entry per form (F01 to F10) plus Settings.
+const TABS: { key: string; label: string; group: string; icon: string; admin?: boolean }[] = [
+  ...FORMS.map((f: any, i: number) => ({ key: f.key, label: `${f.code} · ${L(f.en, f.id)}`, group: L("Input", "Input"), icon: ["Truck", "Timer", "Route", "Fuel", "CloudRain", "FlaskConical", "Layers", "ShieldAlert", "Users", "ClipboardList"][i] })),
+  { key: "settings", label: L("Settings", "Pengaturan"), group: L("System", "Sistem"), icon: "Settings", admin: true },
 ];
 
 // which form a refused row came from, for the list of entries the server did not take
 const FROM: Record<string, () => string> = {
   ev_unit_shift: () => L("F01 Unit shift", "F01 Shift unit"), ev_activity: () => L("F02 Time log", "F02 Log waktu"), ev_trip: () => L("F03 Trips", "F03 Ritase"),
   ev_fuel_issue: () => L("F04 Fuel issue", "F04 Pengisian BBM"), ev_fuel_receipt: () => L("F04 Fuel receipt", "F04 Penerimaan BBM"), ev_fuel_dip: () => L("F04 Tank dip", "F04 Dip tangki"),
-  ev_rain_gauge: () => L("F05 Rain gauge", "F05 Penakar hujan"), ev_stock_survey: () => L("F07 Stockpile survey", "F07 Survey stockpile"),
+  ev_rain_gauge: () => L("F05 Rain gauge", "F05 Penakar hujan"), ev_sample: () => L("F06 Sample", "F06 Sampel"), ev_assay: () => L("F06 Lab result", "F06 Hasil lab"),
+  ev_stock_survey: () => L("F07 Stockpile survey", "F07 Survey stockpile"), ev_hse_day: () => L("F08 HSE counts", "F08 Hitungan HSE"), ev_hazard: () => L("F08 Hazard", "F08 Hazard"),
+  ev_manpower: () => L("F09 Manpower", "F09 Manpower"), ev_work_progress: () => L("F09 Works progress", "F09 Progres pekerjaan"),
 };
 const fromLabel = (tbl: string) => FROM[tbl]?.() ?? L(`Settings (${tbl})`, `Pengaturan (${tbl})`);
 
@@ -121,7 +128,7 @@ function Main({ access }: { access: Access }) {
       {!collapsed && <div className="px-2 pb-0.5 pt-2 text-[.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">{g}</div>}
       {items.map(t => (
         <button key={t.key} data-t={t.key} aria-current={t.key === tab ? "page" : undefined} onClick={() => go(t.key)} title={t.label} aria-label={t.label}
-          className={cn("nudge relative flex items-center rounded-md text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground", collapsed ? "size-10 justify-center" : "min-h-9 gap-2.5 px-2.5", t.key === tab && "bg-accent font-medium text-foreground", !t.ready && "opacity-60")}>
+          className={cn("nudge relative flex items-center rounded-md text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground", collapsed ? "size-10 justify-center" : "min-h-9 gap-2.5 px-2.5", t.key === tab && "bg-accent font-medium text-foreground")}>
           <Ico name={t.icon} className={cn("size-4 shrink-0", t.key === tab && "text-brand")} />{!collapsed && t.label}
         </button>
       ))}
@@ -188,8 +195,12 @@ function Main({ access }: { access: Access }) {
                 : cur?.key === "trips" ? <TripForm info={info} go={go} />
                 : cur?.key === "fuel" ? <FuelForm info={info} go={go} />
                 : cur?.key === "weather" ? <WeatherForm info={info} go={go} />
-                : cur?.key === "settings" ? <SettingsView info={info} />
-                : <Planned label={cur?.label ?? ""} />}
+                : cur?.key === "samples" ? <SamplesForm info={info} go={go} />
+                : cur?.key === "stock" ? <StockForm info={info} go={go} />
+                : cur?.key === "hse" ? <HseForm info={info} go={go} />
+                : cur?.key === "manpower" ? <ManpowerForm info={info} go={go} />
+                : cur?.key === "report" ? <ReportForm info={info} go={go} />
+                : <SettingsView info={info} />}
             </motion.div>
           </AnimatePresence>
         )}
@@ -206,13 +217,5 @@ function Main({ access }: { access: Access }) {
         </CommandList>
       </CommandDialog>
     </>
-  );
-}
-
-function Planned({ label }: { label: string }) {
-  return (
-    <Card>
-      <CardHeader><CardTitle>{label}</CardTitle><CardDescription>{L("This form is next in the build order. Its tables and rules are in the design; the screen is not built yet.", "Form ini berikutnya dalam urutan pembuatan. Tabel dan aturannya sudah ada di desain; layarnya belum dibuat.")}</CardDescription></CardHeader>
-    </Card>
   );
 }

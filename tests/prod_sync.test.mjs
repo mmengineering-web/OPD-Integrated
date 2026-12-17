@@ -7,7 +7,8 @@ const PK = { pd_location: 'location_code', pd_setting: 'key', pd_plan: ['contrac
   ev_unit_shift: 'id', ev_activity: 'id', ev_trip: 'id', ev_fuel_issue: 'id' };
 const MASTER = ['pd_list_item', 'pd_setting', 'pd_activity_code', 'pd_location', 'pd_asset', 'pd_foreman', 'pd_operator', 'pd_fuel_tank',
   'pd_stockpile_open', 'pd_truck_factor', 'pd_spo', 'pd_spo_delay', 'pd_calendar', 'pd_plan'];
-const ALL = [...MASTER, 'ev_unit_shift', 'ev_activity', 'ev_trip', 'ev_fuel_receipt', 'ev_fuel_dip', 'ev_fuel_issue', 'ev_stock_survey', 'ev_rain_gauge'];
+const ALL = [...MASTER, 'ev_unit_shift', 'ev_activity', 'ev_trip', 'ev_fuel_receipt', 'ev_fuel_dip', 'ev_fuel_issue', 'ev_stock_survey', 'ev_rain_gauge',
+  'ev_sample', 'ev_assay', 'ev_hse_day', 'ev_hazard', 'ev_manpower', 'ev_work_progress'];
 const pkOf = (tbl, r) => [PK[tbl] || 'id'].flat().map((k) => r[k] ?? '').join('|');
 
 function fakeDb() {
@@ -150,4 +151,26 @@ test('pull: settings replace the local copy except rows waiting; recent entries 
   assert.equal(D.db.ev_trip.m.get('tw').trips, 9, 'a row waiting to be sent is not overwritten');
   assert.equal(D.db.ev_trip.m.get('tn').is_deleted, true, 'a deletion on another device arrives');
   assert.equal(r.master, 2);
+});
+
+test('push: F06 to F09 rows go after the unit shifts, a sample before its assay, local helpers never sent', async () => {
+  const D = fakeDb(), c = fakeClient();
+  D.save('ev_assay', { id: 'as1', sample_id: 'sm1', work_date: '2026-12-16', ni_pct: 1.5, status: 'draft', label: 'x' });
+  D.save('ev_work_progress', { id: 'w1', work_date: '2026-12-16', location_code: 'RD', work_item: 'Road', category: 'ROAD', progress_pct: 40, status: 'draft' });
+  D.save('ev_hazard', { id: 'h1', work_date: '2026-12-16', shift_code: 'DAY', location_code: 'RD', category: 'ROAD', risk_level: 'low', description: 'd', action: 'a', owner: 'o', due_date: '2026-12-20', repair_status: 'open', status: 'draft' });
+  D.save('ev_sample', { id: 'sm1', work_date: '2026-12-16', shift_code: 'DAY', sample_no: 'GC-1', sample_type: 'GC', location_code: 'B1', increments: 10, status: 'draft' });
+  D.save('ev_unit_shift', shift('s1'));
+  const r = await push(D, c);
+  assert.deepEqual(r, { sent: 5, failed: 0 });
+  const order = c.calls.map((x) => x.tbl ?? x.fn);
+  assert.deepEqual(order, ['pd_push_shift', 'ev_sample', 'ev_assay', 'ev_hazard', 'ev_work_progress']);
+  assert.equal('label' in c.calls[2].rows[0], false);
+});
+
+test('pull: F06 to F09 entries of the last days come down', async () => {
+  const D = fakeDb();
+  const server = { ev_sample: [{ id: 'sm1', work_date: '2026-12-15' }, { id: 'old', work_date: '2026-10-01' }], ev_hse_day: [{ id: 'hd1', work_date: '2026-12-16' }] };
+  await pull(D, fakeClient({ server }), { today: new Date('2026-12-17T00:00:00Z') });
+  assert.deepEqual([...D.db.ev_sample.m.keys()], ['sm1']);
+  assert.deepEqual([...D.db.ev_hse_day.m.keys()], ['hd1']);
 });
