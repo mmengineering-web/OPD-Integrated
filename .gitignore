@@ -93,3 +93,5 @@ desktop.ini
 /_bmad/
 /_bmad-output/
 /skills-lock.json
+# Claude Code project rules: local only
+/CLAUDE.md
