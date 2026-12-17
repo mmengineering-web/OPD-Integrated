@@ -88,3 +88,8 @@ desktop.ini
 /OPD Documentation/
 # Claude Code skill list for this project: local only
 /OPD Skills/
+# Claude Code skill sets installed for this machine only (plugins, BMAD, GSD): never in the public repo
+/.claude/
+/_bmad/
+/_bmad-output/
+/skills-lock.json
