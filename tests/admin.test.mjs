@@ -95,6 +95,16 @@ test("plan: nothing changed is an error; same role is not an update", () => {
   assert.deepEqual(same.errors, ["Nothing to change."]);
 });
 
+test("plan: adding a project to an existing person needs a password (it cannot be copied over)", () => {
+  const ana = buildMatrix(listings).find((p) => p.email === "ana@can.co");
+  const want = { email: ana.email, name: "Ana", role: "viewer", password: "", projects: ["wkm-prod", "cdsm-prod"] };
+  const none = planUser({ person: ana, want, ctx: ctx(["wkm-prod", "cdsm-prod"]) });
+  assert.match(none.errors.join(" "), /Type a password to create the account in CDSM production/);
+  const typed = planUser({ person: ana, want: { ...want, password: "0123456789" }, ctx: ctx(["wkm-prod", "cdsm-prod"]) });
+  assert.deepEqual(typed.errors, []);
+  assert.deepEqual(typed.steps.map((s) => s.projectId + ":" + s.op), ["wkm-prod:reset", "cdsm-prod:create"]);
+});
+
 test("guards: cannot delete yourself; last super admin cannot be removed or demoted", () => {
   const boss = buildMatrix(listings).find((p) => p.email === "boss@can.co");
   const self = planDeleteEverywhere({ person: boss, ctx: ctx(["wkm-explo", "wkm-prod"], { confirmRemove: true }) });

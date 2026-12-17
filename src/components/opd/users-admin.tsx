@@ -213,7 +213,7 @@ function UserDialog({ person, manageable, ctx, onClose, onDone }: { person: Pers
               <div className="flex min-w-0 flex-col gap-1.5">
                 <label htmlFor="m-pw" className="text-sm font-medium">{editing ? "New password (optional)" : "Password"}</label>
                 <span className="flex gap-1.5">
-                  <Input id="m-pw" type={show ? "text" : "password"} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder={editing ? "Leave empty to keep it" : `At least ${MIN_PASSWORD} characters`} aria-describedby="m-pw-hint" />
+                  <Input id="m-pw" type={show ? "text" : "password"} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder={editing ? "Empty keeps it; needed for a new project" : `At least ${MIN_PASSWORD} characters`} aria-describedby="m-pw-hint" />
                   <Button type="button" variant="outline" size="icon" onClick={() => setShow(v => !v)} aria-label={show ? "Hide password" : "Show password"}>{show ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}</Button>
                 </span>
                 <span className="flex items-center justify-between gap-2" id="m-pw-hint">
