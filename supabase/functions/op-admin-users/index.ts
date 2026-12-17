@@ -1,5 +1,5 @@
 // op-admin-users: creates, lists, updates, resets and deletes users for One Portal Data.
-// Deploy in: WKM, BM, TMS production, Hub production (PROFILE_MODE=op_profile, the default) and Explo Hub (PROFILE_MODE=dash_member).
+// Deploy in: WKM, BM, TMS, CDSM production, Hub production (PROFILE_MODE=op_profile, the default) and Explo Hub (PROFILE_MODE=dash_member).
 // Verify JWT must be OFF in the dashboard: this function verifies the caller itself (below).
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are injected by Supabase; never put the service-role key in the repo.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";

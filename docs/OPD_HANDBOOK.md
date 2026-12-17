@@ -28,7 +28,7 @@ This file is the one-page memory of the project. Detail lives in the other docs;
 | `wkm-prod` | WKM production | `wjwiyxlcbvwbfodxoczz` | `public.op_profile` | `op-admin-users` | none | `sb-opd-wkm-prod` |
 | `bm-prod` | BM production | `ucotnmgvkmpfvmqeksxy` | `public.op_profile` | `op-admin-users` | none | `sb-opd-bm-prod` |
 | `tms-prod` | TMS production | `vsrnpmmwpvykaegwikap` | `public.op_profile` | `op-admin-users` | none | `sb-opd-tms-prod` |
-| `cdsm-prod` | CDSM production forms. Schema `prod_01` to `prod_05` applied; not in `config.js` yet, CDSM stays in local test mode until the sync module exists | `hjeikvycwiektvcmfdfk` | `public.op_profile` | `op-admin-users` (not deployed yet) | none | `sb-opd-cdsm-prod` |
+| `cdsm-prod` | CDSM production forms. Schema `prod_01` to `prod_05` applied; not in `config.js` yet, CDSM stays in local test mode until the sync module exists | `hjeikvycwiektvcmfdfk` | `public.op_profile` | `op-admin-users` | none | `sb-opd-cdsm-prod` |
 | `wkm-explo` | WKM exploration | `yjhjlyeckoljhzjkxmmh` | `public.exp_profile` | `exp-admin-users` | none | `sb-exp-WKM` |
 | `cdsm-explo` | CDSM exploration | `tebzrlygodzdtkytrzrp` | `public.exp_profile` | `exp-admin-users` | none | `sb-exp-CDSM` |
 
