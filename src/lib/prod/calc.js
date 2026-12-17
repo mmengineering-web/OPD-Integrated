@@ -172,6 +172,24 @@ export function tankBook(dip, receipts, issues) {
   return { dip_l: dip.litres, received_l: rec, issued_l: iss, book_l: dip.litres + rec - iss };
 }
 
+/** Tank book at a moment: the last dip before `at` plus receipts minus issues between that dip and `at` (K10).
+ *  Returns null when the tank has no earlier dip. `skipId` leaves out the row being edited. */
+export function tankBookAt(tank, at, dips, receipts, issues, skipId) {
+  const t = ms(at), mine = (r) => r.tank_code === tank && !r.is_deleted && (skipId == null || r.id !== skipId);
+  const dip = dips.filter((d) => mine(d) && ms(d.dip_at) < t).sort((a, b) => ms(b.dip_at) - ms(a.dip_at))[0];
+  if (!dip) return null;
+  const before = (k) => (r) => ms(r[k]) <= t;
+  return tankBook(dip, receipts.filter(mine).filter(before('received_at')), issues.filter(mine).filter(before('issued_at')));
+}
+
+/** Dip against book (K10). tolPct from the site setting fuel_tank_tolerance_pct. */
+export function checkDip(measured_l, book, tolPct) {
+  if (!book) return { diff_l: null, diff_pct: null, flag: 'OK' };
+  const diff = measured_l - book.book_l;
+  const pctv = book.book_l > 0 ? r1((100 * diff) / book.book_l) : null;
+  return { diff_l: r1(diff), diff_pct: pctv, flag: Math.abs(diff) > (tolPct / 100) * Math.max(book.book_l, 1) ? 'WARN' : 'OK' };
+}
+
 // ---- plan side (calendar and SPO) --------------------------------------------------------
 
 /** MOHH, planned breakdown, planned delay and planned EWH for one contractor day.

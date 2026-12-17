@@ -158,6 +158,32 @@ await page.fill("input[name=time]", "10:00"); await page.click("#b-save"); await
 ok(/no hauling time/.test(await page.textContent("#msgs")), "truck with no hauling time in F02: saved with a visible warning");
 ok(/Saved, but check this: This truck has no hauling time/.test(await page.textContent("#toasts")), "no-hauling warning also shows in the save pop-up");
 
+// ---- F04 fuel: a tank in Settings, then dip, receipt, issue and a dip that disagrees with the book
+await page.locator('[data-t="settings"]').first().click(); await page.waitForTimeout(600);
+await page.getByRole("tab", { name: "Others", exact: true }).click(); await page.getByRole("tab", { name: "Fuel tanks", exact: true }).click(); await page.waitForTimeout(500);
+await page.fill("input[name=tank_code]", "ft-1"); await page.fill("input[name=capacity_l]", "10000"); await save(); await seen("FT-1"); await page.waitForTimeout(500);
+ok(true, "Settings: fuel tank FT-1 (10,000 L) added, code upper-cased");
+await page.locator('[data-t="fuel"]').first().click(); await page.waitForSelector("#f-fuel"); await page.waitForTimeout(500);
+await page.locator('[data-s="dip"]').click(); await page.selectOption("select[name=tank_code]", "FT-1");
+await page.fill("input[name=time]", "06:00"); await page.fill("input[name=litres]", "5000"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/5,000 L/.test(await page.textContent("#tank-stock")), "first dip starts the tank book at 5,000 L");
+await page.locator('[data-s="receipt"]').click(); await page.selectOption("select[name=tank_code]", "FT-1");
+await page.fill("input[name=time]", "07:00"); await page.fill("input[name=litres]", "2000");
+ok(/7,000 L/.test(await page.textContent("#fuel-live")), "receipt: live strip shows the book after it (7,000 L)");
+await page.click("#b-save"); await page.waitForTimeout(500);
+await page.locator('[data-s="issue"]').click();
+{ const v = await page.locator("select[name=unit_shift_id] option").evaluateAll(o => o.map(x => [x.value, x.textContent])); await page.selectOption("select[name=unit_shift_id]", v.find(x => /DT-01/.test(x[1]))[0]); }
+await page.selectOption("select[name=tank_code]", "FT-1"); await page.fill("input[name=time]", "09:00"); await page.fill("input[name=litres]", "20000"); await page.click("#b-save"); await page.waitForTimeout(300);
+ok(/More than the tank holds/.test(await page.textContent("#msgs")), "an issue larger than the tank is refused");
+await page.fill("input[name=litres]", "300");
+ok(/300 L/.test(await page.textContent("#fuel-live")), "issue: live strip shows the unit's litres this shift");
+await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/6,700 L/.test(await page.textContent("#tank-stock")), "tank book = 5,000 + 2,000 - 300 = 6,700 L");
+await page.locator('[data-s="dip"]').click(); await page.selectOption("select[name=tank_code]", "FT-1");
+await page.fill("input[name=time]", "11:00"); await page.fill("input[name=litres]", "6400"); await page.click("#b-save"); await page.waitForTimeout(600);
+ok(/Dip differs from the book/.test(await page.textContent("#msgs")) && /Saved, but check this/.test(await page.textContent("#toasts")), "dip 300 L under the book (over 2%): saved with an amber warning");
+ok(/6,400 L/.test(await page.textContent("#tank-stock")), "the new dip restarts the book at 6,400 L");
+
 // language switch to Indonesian
 await page.click("#b-lang"); await page.waitForLoadState("load"); await page.waitForSelector("#local-strip");
 ok(/Mode uji lokal/.test(await page.textContent("#local-strip")), "language switch: the page turns Indonesian");

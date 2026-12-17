@@ -133,7 +133,7 @@ export const DEFS: Record<string, TableDef> = {
 const TOP = ["contractor", "foremen", "locations", "truck_type", "assets", "others"];
 const OTHERS = ["operators", "shift", "material", "asset_group", "codes", "factors", "tanks", "opening", "spo", "spoDelay", "calendar", "plan", "rules"];
 
-function Pills({ items, cur, on, label }: { items: [string, string][]; cur: string; on: (k: string) => void; label: string }) {
+export function Pills({ items, cur, on, label }: { items: [string, string][]; cur: string; on: (k: string) => void; label: string }) {
   return (
     <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={label}>
       {items.map(([k, l]) => <button key={k} role="tab" data-s={k} aria-selected={k === cur} onClick={() => on(k)} className={cn("h-8 rounded-full border px-3 text-sm transition-colors", k === cur ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-accent")}>{l}</button>)}
@@ -153,6 +153,7 @@ function RulesEditor({ info }: { info: PInfo }) {
     { k: "hm_tolerance_pct", label: L("Hour meter tolerance (%)", "Toleransi hour meter (%)"), hint: L("Hour meter against logged engine hours.", "Hour meter dibanding jam mesin tercatat.") },
     { k: "coverage_tolerance_pct", label: L("Unlogged time tolerance (%)", "Toleransi waktu tak tercatat (%)"), hint: L("Part of the shift with no activity logged.", "Bagian shift tanpa aktivitas tercatat.") },
     { k: "survey_tolerance_pct", label: L("Stockpile survey tolerance (%)", "Toleransi survey stockpile (%)"), hint: L("Survey against book balance.", "Survey dibanding saldo buku.") },
+    { k: "fuel_tank_tolerance_pct", label: L("Fuel tank dip tolerance (%)", "Toleransi dip tangki BBM (%)"), hint: L("Dip against book stock (last dip + receipts - issues). Starting value 2 is a placeholder.", "Dip dibanding stok buku (dip terakhir + terima - keluar). Nilai awal 2 hanya contoh.") },
     { k: "first_day_of_week", label: L("First day of week (0 = Sunday ... 6 = Saturday)", "Hari pertama minggu (0 = Minggu ... 6 = Sabtu)") },
     { k: "default_shift_hours", label: L("Default shift length (h)", "Lama shift default (jam)") },
     { k: "pa_target_pct", label: L("PA target (%)", "Target PA (%)"), hint: L("A figure below its target shows red. Starting values are placeholders: set them from the contractor contract or company KPI.", "Angka di bawah target tampil merah. Nilai awal hanya contoh: isi dari kontrak kontraktor atau KPI perusahaan.") },

@@ -112,6 +112,15 @@ assert.equal(C.litresPerEngineHour(180, 9), 20);
 assert.equal(C.litresPerEngineHour(180, 0), null);
 const tb = C.tankBook({ dip_at: T(6), litres: 5000 }, [{ received_at: T(8), litres: 2000 }, { received_at: T(5), litres: 999 }], [{ issued_at: T(9), litres: 300 }, { issued_at: T(10), litres: 200 }]);
 assert.equal(tb.book_l, 6500, 'receipts and issues before the dip are ignored');
+const dips = [{ id: 'd1', tank_code: 'T1', dip_at: T(6), litres: 5000 }, { id: 'd2', tank_code: 'T1', dip_at: T(20), litres: 6400 }, { id: 'x', tank_code: 'T2', dip_at: T(7), litres: 1 }];
+const recs = [{ tank_code: 'T1', received_at: T(8), litres: 2000 }, { tank_code: 'T1', received_at: T(21), litres: 50 }];
+const iss = [{ tank_code: 'T1', issued_at: T(9), litres: 300 }, { tank_code: 'T2', issued_at: T(9), litres: 999 }];
+assert.equal(C.tankBookAt('T1', T(19), dips, recs, iss).book_l, 6700, 'book at a moment: last earlier dip + receipts - issues up to that moment, this tank only');
+assert.equal(C.tankBookAt('T1', T(20), dips, recs, iss, 'd2').book_l, 6700, 'the dip being checked is not its own base');
+assert.equal(C.tankBookAt('T1', T(5), dips, recs, iss), null, 'no earlier dip: no book');
+assert.equal(C.checkDip(6400, { book_l: 6700 }, 2).flag, 'WARN', 'dip 300 L (4.5%) under book: warn at 2%');
+assert.equal(C.checkDip(6650, { book_l: 6700 }, 2).flag, 'OK');
+assert.equal(C.checkDip(10, null, 2).flag, 'OK', 'first dip of a tank has nothing to compare');
 
 // plan side: same rule as the Excel calendar (EWH does not subtract others; total delay does)
 const spo = { shifts_per_day: 2, hours_per_shift: 12, breakdown_hours: 2, slippery_factor: 0.5, delays: { daily_meeting: 15, rest_meal: 60, friday_pray: 60, survey_gc: 30 } };

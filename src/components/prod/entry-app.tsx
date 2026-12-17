@@ -15,6 +15,7 @@ import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, C
 import { UnitForm } from "./unit-form";
 import { TimeForm } from "./time-form";
 import { TripForm } from "./trip-form";
+import { FuelForm } from "./fuel-form";
 import { SettingsView } from "./settings-view";
 import { PROJECTS } from "@/lib/opd/config.js";
 import { ROLE_LABEL, canEditMaster, canInput, isConfigured, projectAccess } from "@/lib/opd/auth-core.js";
@@ -33,7 +34,7 @@ const Ico = ({ name, className }: { name: string; className?: string }) => { con
 
 // one entry per form (F01 to F10) plus Settings. `ready` forms exist; the others show where they sit in the build order.
 const TABS: { key: string; label: string; group: string; icon: string; ready: boolean; admin?: boolean }[] = [
-  ...FORMS.map((f: any, i: number) => ({ key: f.key, label: `${f.code} · ${L(f.en, f.id)}`, group: L("Input", "Input"), ready: ["unit", "time", "trips"].includes(f.key), icon: ["Truck", "Timer", "Route", "Fuel", "CloudRain", "FlaskConical", "Layers", "ShieldAlert", "Users", "ClipboardList"][i] })),
+  ...FORMS.map((f: any, i: number) => ({ key: f.key, label: `${f.code} · ${L(f.en, f.id)}`, group: L("Input", "Input"), ready: ["unit", "time", "trips", "fuel"].includes(f.key), icon: ["Truck", "Timer", "Route", "Fuel", "CloudRain", "FlaskConical", "Layers", "ShieldAlert", "Users", "ClipboardList"][i] })),
   { key: "settings", label: L("Settings", "Pengaturan"), group: L("System", "Sistem"), icon: "Settings", ready: true, admin: true },
 ];
 
@@ -155,6 +156,7 @@ function Main({ access }: { access: Access }) {
               {cur?.key === "unit" ? <UnitForm info={info} go={go} />
                 : cur?.key === "time" ? <TimeForm info={info} go={go} />
                 : cur?.key === "trips" ? <TripForm info={info} go={go} />
+                : cur?.key === "fuel" ? <FuelForm info={info} go={go} />
                 : cur?.key === "settings" ? <SettingsView info={info} />
                 : <Planned label={cur?.label ?? ""} />}
             </motion.div>

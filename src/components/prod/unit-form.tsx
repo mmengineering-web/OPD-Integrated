@@ -59,7 +59,7 @@ export function UnitForm({ info, go }: { info: PInfo; go: (tab: string) => void 
     setRec(r); setErrors([]);
     setF({ work_date: r.work_date, shift_code: r.shift_code, contractor_code: r.contractor_code, foreman_id: r.foreman_id, asset_code: r.asset_code, operator_id: r.operator_id ?? "", start: hhmm(r.shift_start), end: hhmm(r.shift_end), hm_start: r.hm_start == null ? "" : String(r.hm_start), hm_end: r.hm_end == null ? "" : String(r.hm_end), remark: r.remark ?? "", edit_reason: "" });
   };
-  useEffect(() => { const p = takeEditing("ev_unit_shift"); if (p) load(p); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const p = takeEditing("ev_unit_shift"); if (p) load(p); }, []);
   const reset = (keep = true) => { setRec(null); setErrors([]); setF(p => ({ work_date: keep ? p.work_date : today(), shift_code: keep ? p.shift_code : "", contractor_code: keep ? p.contractor_code : "", foreman_id: keep ? p.foreman_id : "", asset_code: "", operator_id: "", start: keep ? p.start : "", end: keep ? p.end : "", hm_start: "", hm_end: "", remark: "", edit_reason: "" })); };
 
   function build(status: string): any {

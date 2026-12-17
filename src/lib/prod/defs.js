@@ -55,6 +55,7 @@ export const DEFAULT_SETTINGS = {
   hm_tolerance_pct: 10,        // hour meter against logged engine hours
   coverage_tolerance_pct: 5,   // unlogged time in a shift
   survey_tolerance_pct: 5,     // stockpile survey against book
+  fuel_tank_tolerance_pct: 2,  // tank dip against book (K10); placeholder until the site sets its limit
   first_day_of_week: 6,        // 0 Sunday ... 6 Saturday (week-to-date)
   default_shift_hours: 12,
   pa_target_pct: 90,           // availability targets: a figure below its target is shown red (editable by the site admin)
