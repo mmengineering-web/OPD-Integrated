@@ -28,7 +28,7 @@ This file is the one-page memory of the project. Detail lives in the other docs;
 | `wkm-prod` | WKM production | `wjwiyxlcbvwbfodxoczz` | `public.op_profile` | `op-admin-users` | none | `sb-opd-wkm-prod` |
 | `bm-prod` | BM production | `ucotnmgvkmpfvmqeksxy` | `public.op_profile` | `op-admin-users` | none | `sb-opd-bm-prod` |
 | `tms-prod` | TMS production | `vsrnpmmwpvykaegwikap` | `public.op_profile` | `op-admin-users` | none | `sb-opd-tms-prod` |
-| `cdsm-prod` | CDSM production (Entry forms, schema `prod_01` to `prod_07`). In `config.js` for sign-in and Users; the forms stay in local test mode (`src/lib/prod/sites.js`) until CDSM is removed there | `hjeikvycwiektvcmfdfk` | `public.op_profile` | `op-admin-users` | none | `sb-opd-cdsm-prod` |
+| `cdsm-prod` | CDSM production (Entry forms, schema `prod_01` to `prod_07`). In `config.js` for sign-in and Users; the forms sync with this project (live since 18 Dec 2026). `npm run build:prod-test` builds CDSM as an offline local test site for the browser test | `hjeikvycwiektvcmfdfk` | `public.op_profile` | `op-admin-users` | none | `sb-opd-cdsm-prod` |
 | `wkm-explo` | WKM exploration | `yjhjlyeckoljhzjkxmmh` | `public.exp_profile` | `exp-admin-users` | none | `sb-exp-WKM` |
 | `cdsm-explo` | CDSM exploration | `tebzrlygodzdtkytrzrp` | `public.exp_profile` | `exp-admin-users` | none | `sb-exp-CDSM` |
 

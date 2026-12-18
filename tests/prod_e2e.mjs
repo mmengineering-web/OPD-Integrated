@@ -1,4 +1,5 @@
-// Browser test of the production Entry forms in local test mode (CDSM). Build first (npm run build), then: node tests/prod_e2e.mjs
+// Browser test of the production Data Entry forms in local test mode (CDSM, offline). Build first with npm run build:prod-test
+// (CDSM as a local test site; a normal build syncs CDSM with the server), then: node tests/prod_e2e.mjs
 import http from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { join, extname } from "node:path";

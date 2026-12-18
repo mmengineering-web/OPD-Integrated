@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   output: "export",
   trailingSlash: true,
   images: { unoptimized: true },
+  // local test sites of Production Data Entry (src/lib/prod/sites.js): always inlined, empty unless a test build sets it
+  env: { NEXT_PUBLIC_PROD_LOCAL_SITES: process.env.NEXT_PUBLIC_PROD_LOCAL_SITES ?? "" },
   // no AGENTS.md: `next dev` would otherwise write and re-add one
   agentRules: false,
   ...(stub ? { distDir: "out-test" } : {}),
