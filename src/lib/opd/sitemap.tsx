@@ -21,8 +21,8 @@ export const SECTIONS: SiteSection[] = [
   ] },
   { key: "production", label: "Production", href: "/production/", icon: Pickaxe, items: [
     { label: "Overview", href: "/production/", icon: Pickaxe },
+    { label: "Data Entry", href: "/production/entry/", icon: Smartphone, need: "any", aka: "entry foreman input forms unit shift time log trips fuel hour meter samples survey hse hazard manpower report import records raw data" },
     { label: "Dashboard", href: "/production/dashboard/", icon: LayoutDashboard, need: "ho-production", note: "All sites" },
-    { label: "Entry", href: "/production/entry/", icon: Smartphone, need: "any", aka: "foreman input forms unit shift time log trips fuel hour meter" },
     { label: "Uploads", href: "/production/data-inputs/", icon: ClipboardList, need: "production", aka: "data inputs daily report send" },
     { label: "Guides", href: "/production/guidelines/", icon: BookOpen, need: "production", aka: "guidelines help how to" },
   ] },

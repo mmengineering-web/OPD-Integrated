@@ -326,5 +326,5 @@ The stub (`tests/stub_supabase.mjs`) supports `functions.invoke`, `window.__fnDb
 | `supabase/sql/prod_01` to `prod_07` | Production forms schema: settings, fleet model, rain gauge, starter data, security fixes, sync (`pd_push_shift`, table grants), F06 to F09 tables (samples, assays, HSE counts, hazards, manpower, works progress). Run after `op_profile.sql`, in order |
 | `supabase/functions/op-admin-users/index.ts` | Admin Edge Function |
 
-- **UX (23 Nov 2026):** colour meaning, masks, button wording, spacing and short labels are fixed in `docs/UX_RULES.md`. Menu names: Users, Uploads, Guides, Data Entry, Maps, Requests, Tools. The page search (Ctrl/Cmd+K) is hidden in the Exploration app, which has its own palette.
+- **UX (23 Nov 2026):** colour meaning, masks, button wording, spacing and short labels are fixed in `docs/UX_RULES.md`. Menu names: Users, Uploads, Guides, Data Entry, Maps, Requests, Tools. Production sidebar (18 Dec 2026): Overview, Data Entry, Dashboard, Uploads, Guides. The page search (Ctrl/Cmd+K) is hidden in the Exploration app, which has its own palette.
 - **Motion (23 Nov 2026):** scroll reveal plus a page wipe, both off for reduced motion and for the Exploration app. The reference sites (rorvexo, skyline.web.id) could not be read, so this is a general version; tune it in `docs/UX_RULES.md` section 7.

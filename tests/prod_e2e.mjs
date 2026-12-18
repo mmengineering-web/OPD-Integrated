@@ -273,6 +273,30 @@ ok(/entries submitted/.test(await page.textContent("#toasts")), "submit the day:
 await page.locator('[data-t="samples"]').first().click(); await page.locator('[data-s="sample"]').click(); await page.waitForSelector("#f-sample"); await page.waitForTimeout(400);
 ok(/Submitted/.test(await page.textContent("main")), "the sample now shows as Submitted");
 
+// ---- Data group: Data Records, Download RAW Data, Import Data (same groups as Exploration)
+{ const heads = await page.locator("aside, nav").allTextContents(); ok(heads.some(t => /Input/.test(t) && /Data/.test(t)), "sidebar has the Input and Data groups"); }
+ok(await page.locator('[data-t="report"]').count() > 0 && await page.locator('[data-t="records"]').count() > 0 && await page.locator('[data-t="raw"]').count() > 0 && await page.locator('[data-t="import"]').count() > 0, "Data group: Import Data, Report, Data Records, Download RAW Data");
+ok(/local only/.test(await page.textContent("#sync-chip")), "chip says local only on a local test site");
+await page.locator('[data-t="records"]').first().click(); await page.waitForSelector("#pr-counts"); await page.waitForTimeout(400);
+{ const t = await page.textContent("#pr-counts"); ok(/F01 \d/.test(t) && /F06 2/.test(t) && /F09 3/.test(t), "Data Records counts every form: " + t); }
+ok(/GC-001/.test(await page.textContent("main")) && /Waiting/.test(await page.textContent("main")), "Data Records lists the sample with its server state (Waiting)");
+await page.locator('[data-t="raw"]').first().click(); await page.waitForSelector("#raw");
+{ const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#raw-all")]); ok(/^production_CDSM_raw_.*\.xlsx$/.test(dl.suggestedFilename()), "Download RAW Data gives an .xlsx: " + dl.suggestedFilename()); }
+await page.locator('[data-t="import"]').first().click(); await page.waitForSelector("#imp");
+{ const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#imp-tpl")]); ok(/import_template_CDSM\.xlsx$/.test(dl.suggestedFilename()), "import template downloads"); }
+{
+  const { buildXlsx } = await import("../src/lib/core/xlsx-lite.js");
+  const d0 = new Date().toLocaleDateString("sv");
+  const buf = Buffer.from(buildXlsx([{ name: "Manpower", header: ["work_date", "shift_code", "contractor_code", "role_code", "headcount"], rows: [[d0, "DAY", "K1", "DRIVER", 3], [d0, "DAY", "K1", "HELPER", -1]] }]));
+  await page.setInputFiles("#imp-file", { name: "mp.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: buf });
+  await page.waitForSelector("#imp-res"); await page.waitForTimeout(300);
+  ok(/headcount must be a number/.test(await page.textContent("#imp-bad")), "import: a bad row is refused with its reason");
+  await page.click("#imp-run"); await page.waitForTimeout(600);
+  ok(/1 rows imported/.test(await page.textContent("#toasts")), "import: the good row is saved as a draft");
+  await page.locator('[data-t="records"]').first().click(); await page.waitForSelector("#pr-counts"); await page.waitForTimeout(400);
+  ok(/F09 4/.test(await page.textContent("#pr-counts")), "the imported row shows in Data Records");
+}
+
 // language switch to Indonesian
 await page.click("#b-lang"); await page.waitForLoadState("load"); await page.waitForSelector("#local-strip");
 ok(/Mode uji lokal/.test(await page.textContent("#local-strip")), "language switch: the page turns Indonesian");

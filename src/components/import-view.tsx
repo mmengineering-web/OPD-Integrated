@@ -17,7 +17,7 @@ const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.s
 const ui = { parsed: null as any, file: "", withWarn: false };
 
 let lib: Promise<any> | null = null;
-function loadXlsxLib() {
+export function loadXlsxLib() {
   if (!lib) lib = new Promise((res, rej) => {
     const w = window as any;
     if (w.XLSX) return res(w.XLSX);
