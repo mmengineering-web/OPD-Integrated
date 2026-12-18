@@ -81,11 +81,13 @@ export async function push(D, client) {
   const byTbl = new Map();
   for (const it of items) byTbl.set(it.tbl, [...(byTbl.get(it.tbl) || []), it]);
   let sent = 0, failed = 0;
+  // the outbox keeps a multi-column key joined with '|' (pkOf); Dexie reads such a row with the array of its values
+  const recOf = (tbl, id) => db[tbl].get(Array.isArray(D.PK[tbl]) ? String(id).split('|') : id);
 
   // an entry leaves the outbox only when the row was not changed again while it was on its way
   const done = async (pairs) => {
     for (const [it, rec] of pairs) {
-      const cur = await db[it.tbl].get(it.rec_id);
+      const cur = await recOf(it.tbl, it.rec_id);
       if (!cur || cur.updated_at === rec.updated_at) { await db.outbox.delete(it.seq); sent++; }
     }
   };
@@ -97,7 +99,7 @@ export async function push(D, client) {
   const load = async (its) => {
     const pairs = [];
     for (const it of its) {
-      const rec = await db[it.tbl].get(it.rec_id);
+      const rec = await recOf(it.tbl, it.rec_id);
       if (rec) pairs.push([it, rec]); else await db.outbox.delete(it.seq);   // row gone on this device: nothing to send
     }
     return pairs;
