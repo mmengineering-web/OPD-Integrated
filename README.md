@@ -45,7 +45,7 @@ Mining operations produce data in separate places: daily production reports, dri
 | **Production** | Dashboard (Looker), guides, and **Uploads** (Phase 4): the site's daily file is read in the browser and loaded into `etl_*` tables. WKM and BM: Daily Report PDF. TMS: Daily Production Report `.xlsx`, Realisasi Barging `.xlsx`, stock register `.xlsx`, hazard inspection `.docx`. Test mode (shadow) until the owner switches a site live; a **Compare week** card on the page shows each day against the current process and the clean days in a row. See `docs/OPD_UPLOAD_MODULE.md` and `docs/GO_LIVE_RUNBOOK.md`. |
 | **Head office / Hub** | Planned (Phase 5): all-sites view, documents, tools, help. |
 
-Sites in scope: WKM, CDSM, BM, TMS, IBN, TPB, AJB, CDS. Only WKM and CDSM have an exploration project today; WKM, BM, TMS and CDSM have production projects (CDSM: Entry forms only, still in local test mode until sync exists). The rest show as "Planned" on the home page.
+Sites in scope: WKM, CDSM, BM, TMS, IBN, TPB, AJB, CDS. Only WKM and CDSM have an exploration project today; WKM, BM, TMS and CDSM have production projects (CDSM: Data Entry forms only, synced with prod.cdsm). The rest show as "Planned" on the home page.
 
 ---
 
@@ -246,7 +246,7 @@ Behaviour notes:
 - **Purge on logout:** `purgeServerData()` deletes cached collars, progress, hours, surveys, samples, assays and photos that are not waiting in the outbox. Reference data (rigs, prospects, codes, settings) and uploaded map layers stay.
 - **Service worker:** `public/sw.template.js` becomes `out/sw.js` with a content-hash cache name (`opd-<hash>`). It caches each page under its own path, falls back to `/` offline, removes old `exp-pwa-*` caches and shows "A new version is ready" after a release.
 - **iOS limits:** no background sync, and Safari may clear site data after about 7 days without use. Ask iPhone users to sync before a long break.
-- **Production Entry (`/production/entry/`):** Dexie `production_<SITE>`, one database per site. `src/lib/prod/sync.js` sends the outbox in key order (settings, then each unit shift with its time segments through the `pd_push_shift` RPC in one transaction, then trips, fuel and rain gauge), then pulls all settings and the entries of the last 14 days. A row the server refuses stays queued with the server's message and is listed above the form; the rest still go. `src/lib/prod-sync.ts` runs it on open, after a save, when back online and every 5 minutes; the header chip sends on tap. Sites in `LOCAL_TEST_SITES` (`src/lib/prod/sites.js`) never sync.
+- **Production Data Entry (`/production/entry/`):** the sidebar has the same groups as Exploration Data Entry: **Input** (forms F01 to F09), **Data** (Import Data, Report = F10, Data Records, Download RAW Data) and **System** (Settings, site admin). Forms F01 to F10: unit shift, time log, trips, fuel, weather (rain gauge), samples and lab results, stockpile survey, HSE counts and hazards, manpower and works progress, and the daily foreman report (a summary of one date and shift that submits its drafts; a unit shift without hour meter readings is held back). Dexie `production_<SITE>`, one database per site. `src/lib/prod/sync.js` sends the outbox in key order (settings, then each unit shift with its time segments through the `pd_push_shift` RPC in one transaction, then trips, fuel, rain gauge, survey, samples and assays, HSE counts, hazards, manpower and works progress), then pulls all settings and the entries of the last 14 days. A row the server refuses stays queued with the server's message and is listed above the form; the rest still go. `src/lib/prod-sync.ts` runs it on open, after a save, when back online and every 5 minutes; the header chip shows the same states as Exploration (`online · N pending`, `offline · N waiting`, `sending…`, `error sync`) and the sync button next to it sends now. **Import Data** reads one .xlsx with one sheet per table (template in the app; rules in `src/lib/prod/importer.js`): good rows are saved as drafts and sent like a form save; unit shifts, time logs, trips and fuel issues are entered in their forms, and settings sheets need a site admin. **Data Records** lists every entry on the device with its server state (Sent, Waiting, Refused). **Download RAW Data** writes an .xlsx with one sheet per table and the server column names (all, not yet sent, or with settings). Sites in `LOCAL_TEST_SITES` (`src/lib/prod/sites.js`) never sync: it is empty in a normal build and set from `NEXT_PUBLIC_PROD_LOCAL_SITES` only for the browser test (`npm run build:prod-test`, which puts CDSM offline).
 
 ---
 
@@ -280,7 +280,7 @@ OPD/
 ├─ README.md                    this file
 ├─ docs/                        handbook, context, upload module, Phase 4 design, cutover, phone tests, UX rules
 ├─ supabase/
-│   ├─ sql/                     op_profile.sql, etl_01 to etl_06, prod_01 to prod_06 (run per site project, in order)
+│   ├─ sql/                     op_profile.sql, etl_01 to etl_06, prod_01 to prod_07 (run per site project, in order)
 │   └─ functions/op-admin-users Edge Function (user administration)
 ├─ public/
 │   ├─ etl/                     upload reader: worker, manifest (version), Python parsers, site configs, wheels
@@ -315,6 +315,7 @@ npm install
 npm run dev            # local dev server
 npm run build          # production static export -> out/ + out/sw.js
 npm run build:test     # TEST build -> out-test/ with a fake Supabase (never deploy)
+npm run build:prod-test # out/ with CDSM as an offline local test site, for tests/prod_e2e.mjs (never deploy)
 npm run test:unit      # all unit tests
 ```
 

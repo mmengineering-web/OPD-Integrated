@@ -7,7 +7,8 @@ export let db = null;
 
 export const MASTER = ['pd_asset', 'pd_location', 'pd_activity_code', 'pd_list_item', 'pd_foreman', 'pd_operator', 'pd_fuel_tank',
   'pd_truck_factor', 'pd_setting', 'pd_spo', 'pd_spo_delay', 'pd_calendar', 'pd_plan', 'pd_stockpile_open'];
-export const EVENTS = ['ev_unit_shift', 'ev_activity', 'ev_trip', 'ev_fuel_issue', 'ev_fuel_receipt', 'ev_fuel_dip', 'ev_stock_survey', 'ev_rain_gauge'];
+export const EVENTS = ['ev_unit_shift', 'ev_activity', 'ev_trip', 'ev_fuel_issue', 'ev_fuel_receipt', 'ev_fuel_dip', 'ev_stock_survey', 'ev_rain_gauge',
+  'ev_sample', 'ev_assay', 'ev_hse_day', 'ev_hazard', 'ev_manpower', 'ev_work_progress'];
 // primary key column(s) of each table, used for the outbox key
 export const PK = {
   pd_asset: 'asset_code', pd_location: 'location_code', pd_activity_code: 'code', pd_list_item: ['list_key', 'code'], pd_foreman: 'id', pd_operator: 'id',
@@ -15,6 +16,7 @@ export const PK = {
   pd_spo_delay: ['contractor_code', 'delay_code'], pd_calendar: ['contractor_code', 'work_date'], pd_plan: ['contractor_code', 'work_date', 'kind', 'pit_code'],
   pd_stockpile_open: ['stockpile_code', 'grade_class'],
   ev_unit_shift: 'id', ev_activity: 'id', ev_trip: 'id', ev_fuel_issue: 'id', ev_fuel_receipt: 'id', ev_fuel_dip: 'id', ev_stock_survey: 'id', ev_rain_gauge: 'id',
+  ev_sample: 'id', ev_assay: 'id', ev_hse_day: 'id', ev_hazard: 'id', ev_manpower: 'id', ev_work_progress: 'id',
 };
 export const pkOf = (tbl, rec) => { const k = PK[tbl]; return Array.isArray(k) ? k.map((x) => rec[x] ?? '').join('|') : rec[k]; };
 
@@ -52,6 +54,12 @@ export function openDb(site) {
   });
   // v3: rain and slippery now come from the F02 time log, so the separate period table is dropped
   db.version(3).stores({ ev_weather: null });
+  // v4: F06 samples and assays, F08 HSE counts and hazards, F09 manpower and works progress
+  db.version(4).stores({
+    ev_sample: 'id, work_date, updated_at', ev_assay: 'id, work_date, sample_id, updated_at',
+    ev_hse_day: 'id, work_date, updated_at', ev_hazard: 'id, work_date, updated_at',
+    ev_manpower: 'id, work_date, updated_at', ev_work_progress: 'id, work_date, updated_at',
+  });
   return db;
 }
 

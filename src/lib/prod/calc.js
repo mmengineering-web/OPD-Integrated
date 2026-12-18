@@ -290,3 +290,71 @@ export function planDay(spo, cal) {
   const delay = cal.rain_hour + slippery + spoDelay + friday + cal.survey_gc_hour + cal.break_fasting_hour + cal.others_hour;
   return { mohh, ewh_plan: r2(ewh), total_delay_plan: r2(delay), breakdown_hours: spo.breakdown_hours };
 }
+
+// ---- F06 samples and assays --------------------------------------------------------------
+
+/** Warnings on one assay (Warn level, from the CDSM rules): Ni above 4 percent, moisture outside 15 to 50 percent wet basis. */
+export function assayWarnings(a) {
+  const w = [];
+  if (a.ni_pct != null && a.ni_pct > 4) w.push('ni_high');
+  if (a.moisture_pct != null && (a.moisture_pct < 15 || a.moisture_pct > 50)) w.push('moisture_range');
+  return w;
+}
+
+/** Samples still without an assay (waiting assay, WA), oldest first, with the days they have waited up to `today` (YYYY-MM-DD). */
+export function waitingAssay(samples, assays, today, limitDays = 3) {
+  const done = new Set((assays || []).filter((a) => !a.is_deleted).map((a) => a.sample_id));
+  return (samples || []).filter((s) => !s.is_deleted && !done.has(s.id))
+    .map((s) => { const days = Math.round((Date.parse(today) - Date.parse(s.work_date)) / 864e5); return { ...s, days, late: days > limitDays }; })
+    .sort((a, b) => b.days - a.days);
+}
+
+// ---- F07 survey state per stockpile and class --------------------------------------------
+
+/** Per stockpile and class: book balance now, the last survey against the book of its date, and the tonnes moved in since
+ *  that survey (waiting survey, WS). book = stockBook(...) rows; openings = pd_stockpile_open rows. */
+export function surveyState(book, surveys, openings, tol = SURVEY_TOLERANCE) {
+  const key = (s, c) => `${s}|${c}`;
+  const out = new Map();
+  const touch = (s, c) => { const k = key(s, c); if (!out.has(k)) out.set(k, { stockpile_code: s, grade_class: c, book_t: null, last_survey: null, ws_t: 0 }); return out.get(k); };
+  for (const o of openings || []) touch(o.stockpile_code, o.grade_class).book_t = o.tonnes;
+  for (const b of book || []) touch(b.stockpile_code, b.grade_class).book_t = b.book_closing_t;   // book rows are in date order
+  for (const s of (surveys || []).filter((x) => !x.is_deleted)) {
+    const r = touch(s.stockpile_code, s.grade_class);
+    if (!r.last_survey || s.work_date > r.last_survey.work_date) {
+      const op = (openings || []).find((o) => o.stockpile_code === s.stockpile_code && o.grade_class === s.grade_class);
+      r.last_survey = { ...s, ...checkSurvey(s, book || [], tol, op) };
+    }
+  }
+  for (const r of out.values()) {
+    const since = r.last_survey?.work_date ?? '';
+    r.ws_t = r3((book || []).filter((b) => b.stockpile_code === r.stockpile_code && b.grade_class === r.grade_class && b.work_date > since).reduce((a, b) => a + b.in_t, 0));
+  }
+  return [...out.values()].sort((a, b) => key(a.stockpile_code, a.grade_class).localeCompare(key(b.stockpile_code, b.grade_class)));
+}
+
+// ---- F10 daily foreman report: submit the drafts of a date and shift ---------------------
+
+/** Tables with a shift_code are taken for the chosen shift; the others (receipts, dips, surveys, assays, works) by date only. */
+export const DAY_TABLES = ['ev_unit_shift', 'ev_trip', 'ev_fuel_issue', 'ev_fuel_receipt', 'ev_fuel_dip', 'ev_rain_gauge', 'ev_stock_survey',
+  'ev_sample', 'ev_assay', 'ev_hse_day', 'ev_hazard', 'ev_manpower', 'ev_work_progress'];
+
+/**
+ * Draft rows of one date and shift that the foreman can submit, and the ones that cannot go yet.
+ * data = { [table]: rows }; assets = pd_asset rows. A unit shift of a unit with an hour meter needs both readings (K4),
+ * the same rule the server checks, so it is held back here with a reason instead of being refused at sync.
+ * Returns { ready: [{ tbl, rec }], held: [{ tbl, rec, why }] }.
+ */
+export function dayDrafts(data, date, shift, assets) {
+  const meter = new Map((assets || []).map((a) => [a.asset_code, a.has_hour_meter !== false]));
+  const ready = [], held = [];
+  for (const tbl of DAY_TABLES) {
+    for (const r of data[tbl] || []) {
+      if (r.is_deleted || r.status !== 'draft' || r.work_date !== date) continue;
+      if (r.shift_code !== undefined && r.shift_code !== shift) continue;
+      if (tbl === 'ev_unit_shift' && meter.get(r.asset_code) !== false && (r.hm_start == null || r.hm_end == null)) held.push({ tbl, rec: r, why: 'hour_meter' });
+      else ready.push({ tbl, rec: r });
+    }
+  }
+  return { ready, held };
+}

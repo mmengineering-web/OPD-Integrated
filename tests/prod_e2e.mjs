@@ -1,4 +1,5 @@
-// Browser test of the production Entry forms in local test mode (CDSM). Build first (npm run build), then: node tests/prod_e2e.mjs
+// Browser test of the production Data Entry forms in local test mode (CDSM, offline). Build first with npm run build:prod-test
+// (CDSM as a local test site; a normal build syncs CDSM with the server), then: node tests/prod_e2e.mjs
 import http from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { join, extname } from "node:path";
@@ -197,6 +198,105 @@ ok(await page.locator("select[name=kind]").count() === 0, "no separate rain or s
 await page.selectOption("select[name=shift_code]", "DAY"); await page.selectOption("select[name=location_code]", "BLK-1");
 await page.fill("input[name=time]", "18:00"); await page.fill("input[name=mm]", "12.5"); await page.click("#b-save"); await page.waitForTimeout(500);
 ok(/12\.5 mm/.test(await page.textContent("#weather-mm")) && !/check this/.test(await page.textContent("#msgs")), "rain gauge 12.5 mm saved, no warning (F02 has rain that date)");
+
+// ---- F06 samples and lab
+const msgs = () => page.textContent("#msgs");
+await page.locator('[data-t="samples"]').first().click(); await page.waitForSelector("#f-sample"); await page.waitForTimeout(400);
+await page.selectOption("select[name=shift_code]", "DAY"); await page.fill("input[name=sample_no]", "gc-001"); await page.selectOption("select[name=location_code]", "BLK-1");
+await page.fill("input[name=increments]", "5"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/below the sampling plan/.test(await msgs()), "sample with 5 increments: saved with a warning (plan 10)");
+ok(/GC-001/.test(await page.textContent("main")) && /1/.test(await page.textContent("#wa-tiles")), "sample number upper-cased; one sample waits for its assay");
+await page.selectOption("select[name=shift_code]", "DAY"); await page.fill("input[name=sample_no]", "GC-001"); await page.selectOption("select[name=location_code]", "BLK-1"); await page.fill("input[name=increments]", "12");
+await page.click("#b-save"); await page.waitForTimeout(300);
+ok(/already used/.test(await msgs()), "a second sample with the same number is refused");
+await page.locator('[data-s="assay"]').click(); await page.waitForSelector("#f-assay");
+{ const v = await page.locator("select[name=sample_id] option").evaluateAll(o => o.map(x => [x.value, x.textContent])); await page.selectOption("select[name=sample_id]", v.find(x => /GC-001/.test(x[1]))[0]); }
+await page.fill("input[name=ni_pct]", "140");
+ok(await page.locator("input[name=ni_pct]").evaluate(e => !e.validity.valid), "a grade above 100 % is refused (field limit)");
+await page.fill("input[name=ni_pct]", "4.5"); await page.fill("input[name=sio2_pct]", "40"); await page.fill("input[name=mgo_pct]", "20");
+ok(/2/.test(await page.textContent("#f-assay")), "Si/MgO is calculated (40 / 20 = 2)");
+await page.fill("input[name=moisture_pct]", "30"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/above 4%/.test(await msgs()), "Ni 4.5 %: saved with a warning");
+ok(/Waiting assay\D*0/.test(await page.textContent("#wa-tiles")), "the sample no longer waits for an assay");
+
+// ---- F07 stockpile survey
+await page.locator('[data-t="stock"]').first().click(); await page.waitForSelector("#f-stock"); await page.waitForTimeout(400);
+await page.selectOption("select[name=stockpile_code]", "STK-1"); await page.selectOption("select[name=grade_class]", "LGO"); await page.fill("input[name=survey_t]", "1");
+ok(/ t/.test(await page.textContent("#stock-live")), "live strip shows the book of STK-1 LGO from the trips");
+await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/differs from the book/.test(await msgs()), "survey far from the book: saved with a warning");
+ok(/STK-1/.test(await page.textContent("#stock-state")), "book and survey table lists STK-1");
+await page.selectOption("select[name=stockpile_code]", "STK-1"); await page.selectOption("select[name=grade_class]", "LGO"); await page.fill("input[name=survey_t]", "2"); await page.click("#b-save"); await page.waitForTimeout(300);
+ok(/already has a survey on this date/.test(await msgs()), "a second survey of the same pile, class and date is refused");
+
+// ---- F08 HSE and hazard
+await page.locator('[data-t="hse"]').first().click(); await page.waitForSelector("#f-hse"); await page.waitForTimeout(400);
+await page.selectOption("select[name=shift_code]", "DAY"); await page.fill("input[name=lost_time]", "1"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/HSE officer and KTT/.test(await msgs()), "a lost time injury above 0: saved with the report-now warning");
+await page.selectOption("select[name=shift_code]", "DAY"); await page.click("#b-save"); await page.waitForTimeout(300);
+ok(/already has HSE counts/.test(await msgs()), "a second count row for the same date and shift is refused");
+await page.locator('[data-s="hazard"]').click(); await page.waitForSelector("#f-hazard");
+await page.locator("#f-hazard").evaluate(f => f.noValidate = true);
+await page.click("#b-save"); await page.waitForTimeout(300);
+{ const m = await msgs(); ok(/Enter who owns/.test(m) && /due date/.test(m) && /corrective action/.test(m), "hazard without owner, due date and action is refused (P8)"); }
+await page.selectOption("select[name=shift_code]", "DAY"); await page.selectOption("select[name=location_code]", "BLK-1"); await page.selectOption("select[name=category]", "ROAD");
+await page.selectOption("select[name=risk_level]", "medium"); await page.fill("textarea[name=description]", "Soft road edge"); await page.fill("textarea[name=action]", "Add berm");
+await page.fill("input[name=owner]", "Budi"); await page.fill("input[name=due_date]", new Date().toLocaleDateString("sv")); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/1 open/.test(await page.textContent("#hz-open")), "hazard saved: 1 open hazard");
+
+// ---- F09 manpower and works
+await page.locator('[data-t="manpower"]').first().click(); await page.waitForSelector("#f-manpower"); await page.waitForTimeout(400);
+await page.selectOption("select[name=shift_code]", "DAY"); await page.selectOption("select[name=contractor_code]", "K1"); await page.selectOption("select[name=role_code]", "OPERATOR");
+await page.fill("input[name=headcount]", "5"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/5/.test(await page.textContent("#mp-day")), "manpower: K1 total 5 for the date and shift");
+await page.locator('[data-s="works"]').click(); await page.waitForSelector("#f-works");
+const yday = new Date(Date.now() - 864e5).toLocaleDateString("sv");
+await page.fill("input[name=work_date]", yday); await page.selectOption("select[name=location_code]", "BLK-1"); await page.fill("input[name=work_item]", "Haul road"); await page.selectOption("select[name=category]", "ROAD");
+await page.fill("input[name=progress_pct]", "50"); await page.click("#b-save"); await page.waitForTimeout(500);
+await page.fill("input[name=work_date]", new Date().toLocaleDateString("sv")); await page.selectOption("select[name=location_code]", "BLK-1"); await page.fill("input[name=work_item]", "haul road"); await page.selectOption("select[name=category]", "ROAD");
+ok(/50%/.test(await page.textContent("#works-live")), "works: last progress (50 %) shows while typing");
+await page.fill("input[name=progress_pct]", "140");
+ok(await page.locator("input[name=progress_pct]").evaluate(e => !e.validity.valid), "progress above 100 % is refused (field limit)");
+await page.fill("input[name=progress_pct]", "40"); await page.click("#b-save"); await page.waitForTimeout(500);
+ok(/went down/.test(await msgs()), "progress lower than last time: saved with a warning");
+
+// ---- F10 daily foreman report and submit
+await page.locator('[data-t="report"]').first().click(); await page.waitForSelector("#rep-entries"); await page.waitForTimeout(600);
+ok(/limonite/.test(await page.textContent("#rep-prod")), "report: production from the trips");
+ok(/DT/.test(await page.textContent("#rep-avail")), "report: availability per unit group");
+ok(/Rain/.test(await page.textContent("#rep-delays")), "report: delays from the time log");
+ok(/HSE officer and KTT/.test(await page.textContent("#rep-hse-alert")), "report: the lost time injury is flagged");
+const nDraft = Number((await page.textContent("#b-submit-day")).match(/\d+/)?.[0] ?? 0);
+ok(nDraft > 0, `report: ${nDraft} drafts ready to submit`);
+await page.click("#b-submit-day"); await page.getByRole("button", { name: "Submit", exact: true }).click(); await page.waitForTimeout(800);
+ok(/entries submitted/.test(await page.textContent("#toasts")), "submit the day: drafts become submitted");
+{ const t = await page.textContent("#b-submit-day"); ok(!/Submit \d/.test(t) || (await page.locator("#rep-held").count()) > 0, "no drafts left to submit (except held ones)"); }
+await page.locator('[data-t="samples"]').first().click(); await page.locator('[data-s="sample"]').click(); await page.waitForSelector("#f-sample"); await page.waitForTimeout(400);
+ok(/Submitted/.test(await page.textContent("main")), "the sample now shows as Submitted");
+
+// ---- Data group: Data Records, Download RAW Data, Import Data (same groups as Exploration)
+{ const heads = await page.locator("aside, nav").allTextContents(); ok(heads.some(t => /Input/.test(t) && /Data/.test(t)), "sidebar has the Input and Data groups"); }
+ok(await page.locator('[data-t="report"]').count() > 0 && await page.locator('[data-t="records"]').count() > 0 && await page.locator('[data-t="raw"]').count() > 0 && await page.locator('[data-t="import"]').count() > 0, "Data group: Import Data, Report, Data Records, Download RAW Data");
+ok(/local only/.test(await page.textContent("#sync-chip")), "chip says local only on a local test site");
+await page.locator('[data-t="records"]').first().click(); await page.waitForSelector("#pr-counts"); await page.waitForTimeout(400);
+{ const t = await page.textContent("#pr-counts"); ok(/F01 \d/.test(t) && /F06 2/.test(t) && /F09 3/.test(t), "Data Records counts every form: " + t); }
+ok(/GC-001/.test(await page.textContent("main")) && /Waiting/.test(await page.textContent("main")), "Data Records lists the sample with its server state (Waiting)");
+await page.locator('[data-t="raw"]').first().click(); await page.waitForSelector("#raw");
+{ const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#raw-all")]); ok(/^production_CDSM_raw_.*\.xlsx$/.test(dl.suggestedFilename()), "Download RAW Data gives an .xlsx: " + dl.suggestedFilename()); }
+await page.locator('[data-t="import"]').first().click(); await page.waitForSelector("#imp");
+{ const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#imp-tpl")]); ok(/import_template_CDSM\.xlsx$/.test(dl.suggestedFilename()), "import template downloads"); }
+{
+  const { buildXlsx } = await import("../src/lib/core/xlsx-lite.js");
+  const d0 = new Date().toLocaleDateString("sv");
+  const buf = Buffer.from(buildXlsx([{ name: "Manpower", header: ["work_date", "shift_code", "contractor_code", "role_code", "headcount"], rows: [[d0, "DAY", "K1", "DRIVER", 3], [d0, "DAY", "K1", "HELPER", -1]] }]));
+  await page.setInputFiles("#imp-file", { name: "mp.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: buf });
+  await page.waitForSelector("#imp-res"); await page.waitForTimeout(300);
+  ok(/headcount must be a number/.test(await page.textContent("#imp-bad")), "import: a bad row is refused with its reason");
+  await page.click("#imp-run"); await page.waitForTimeout(600);
+  ok(/1 rows imported/.test(await page.textContent("#toasts")), "import: the good row is saved as a draft");
+  await page.locator('[data-t="records"]').first().click(); await page.waitForSelector("#pr-counts"); await page.waitForTimeout(400);
+  ok(/F09 4/.test(await page.textContent("#pr-counts")), "the imported row shows in Data Records");
+}
 
 // language switch to Indonesian
 await page.click("#b-lang"); await page.waitForLoadState("load"); await page.waitForSelector("#local-strip");

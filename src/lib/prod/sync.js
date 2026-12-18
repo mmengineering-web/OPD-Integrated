@@ -33,11 +33,19 @@ export const COLS = {
     'remark', 'status', 'edit_reason', 'device_time', 'is_deleted', 'created_at'],
   ev_stock_survey: ['id', 'client_id', 'work_date', 'stockpile_code', 'grade_class', 'survey_t', 'status', 'edit_reason', 'device_time', 'is_deleted', 'created_at'],
   ev_rain_gauge: ['id', 'client_id', 'work_date', 'shift_code', 'location_code', 'read_at', 'rainfall_mm', 'remark', 'status', 'edit_reason', 'device_time', 'is_deleted', 'created_at'],
+  ev_sample: ['id', 'client_id', 'work_date', 'shift_code', 'sample_no', 'sample_type', 'location_code', 'material_code', 'grade_class', 'increments', 'remark', 'status', 'edit_reason', 'device_time', 'is_deleted', 'created_at'],
+  ev_assay: ['id', 'client_id', 'work_date', 'sample_id', 'moisture_pct', 'ni_pct', 'fe_pct', 'co_pct', 'mgo_pct', 'sio2_pct', 'remark', 'status', 'edit_reason', 'device_time', 'is_deleted', 'created_at'],
+  ev_hse_day: ['id', 'client_id', 'work_date', 'shift_code', 'near_miss', 'first_aid', 'medical_treatment', 'lost_time', 'property_damage', 'fire_case', 'env_case', 'fatality', 'remark', 'status', 'edit_reason', 'device_time', 'is_deleted', 'created_at'],
+  ev_hazard: ['id', 'client_id', 'work_date', 'shift_code', 'location_code', 'asset_code', 'category', 'risk_level', 'description', 'action', 'owner', 'due_date', 'repair_status', 'remark', 'status', 'edit_reason', 'device_time', 'is_deleted', 'created_at'],
+  ev_manpower: ['id', 'client_id', 'work_date', 'shift_code', 'contractor_code', 'role_code', 'headcount', 'joiners', 'leavers', 'remark', 'status', 'edit_reason', 'device_time', 'is_deleted', 'created_at'],
+  ev_work_progress: ['id', 'client_id', 'work_date', 'location_code', 'work_item', 'category', 'qty', 'uom', 'progress_pct', 'remark', 'status', 'edit_reason', 'device_time', 'is_deleted', 'created_at'],
 };
 // settings first (pd_location before what sits on it, pd_spo before pd_spo_delay), then entries
 export const MASTER_ORDER = ['pd_list_item', 'pd_setting', 'pd_activity_code', 'pd_location', 'pd_asset', 'pd_foreman', 'pd_operator', 'pd_fuel_tank',
   'pd_stockpile_open', 'pd_truck_factor', 'pd_spo', 'pd_spo_delay', 'pd_calendar', 'pd_plan'];
-export const EVENT_ORDER = ['ev_trip', 'ev_fuel_receipt', 'ev_fuel_dip', 'ev_fuel_issue', 'ev_stock_survey', 'ev_rain_gauge'];   // after unit shifts
+// after unit shifts; a sample before its assay
+export const EVENT_ORDER = ['ev_trip', 'ev_fuel_receipt', 'ev_fuel_dip', 'ev_fuel_issue', 'ev_stock_survey', 'ev_rain_gauge',
+  'ev_sample', 'ev_assay', 'ev_hse_day', 'ev_hazard', 'ev_manpower', 'ev_work_progress'];
 /** Entries newer than this many days are pulled to the device (older ones stay on the server; reports read them there). */
 export const PULL_DAYS = 14;
 const CHUNK = 200;
@@ -73,11 +81,13 @@ export async function push(D, client) {
   const byTbl = new Map();
   for (const it of items) byTbl.set(it.tbl, [...(byTbl.get(it.tbl) || []), it]);
   let sent = 0, failed = 0;
+  // the outbox keeps a multi-column key joined with '|' (pkOf); Dexie reads such a row with the array of its values
+  const recOf = (tbl, id) => db[tbl].get(Array.isArray(D.PK[tbl]) ? String(id).split('|') : id);
 
   // an entry leaves the outbox only when the row was not changed again while it was on its way
   const done = async (pairs) => {
     for (const [it, rec] of pairs) {
-      const cur = await db[it.tbl].get(it.rec_id);
+      const cur = await recOf(it.tbl, it.rec_id);
       if (!cur || cur.updated_at === rec.updated_at) { await db.outbox.delete(it.seq); sent++; }
     }
   };
@@ -89,7 +99,7 @@ export async function push(D, client) {
   const load = async (its) => {
     const pairs = [];
     for (const it of its) {
-      const rec = await db[it.tbl].get(it.rec_id);
+      const rec = await recOf(it.tbl, it.rec_id);
       if (rec) pairs.push([it, rec]); else await db.outbox.delete(it.seq);   // row gone on this device: nothing to send
     }
     return pairs;

@@ -1,15 +1,15 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { L, lang, setLang } from "@/lib/core/lang.js";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ClipboardList, CloudRain, Ellipsis, FlaskConical, Fuel, Layers, MapPin, Moon, RefreshCw, Route, Search, Settings, ShieldAlert, Truck, Timer, Users, WifiOff, LogOut } from "lucide-react";
+import { AlertTriangle, ClipboardList, CloudRain, Database, Download, Ellipsis, FileSpreadsheet, FlaskConical, Fuel, Layers, MapPin, Moon, RefreshCw, Route, Search, Settings, ShieldAlert, Truck, Timer, Users, Wifi, WifiOff, LogOut } from "lucide-react";
 import { Shell, type SideExtra } from "../opd/shell";
 import { PageSkeleton } from "../opd/app-frame";
 import { Breadcrumb } from "../opd/breadcrumb";
 import { ToastProvider } from "../toast";
 import { ConfirmProvider } from "../confirm";
-import { Card, CardDescription, CardHeader, CardTitle } from "../ui/card";
+import { Card } from "../ui/card";
 import { Button } from "../ui/button";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "../ui/command";
 import { UnitForm } from "./unit-form";
@@ -17,6 +17,12 @@ import { TimeForm } from "./time-form";
 import { TripForm } from "./trip-form";
 import { FuelForm } from "./fuel-form";
 import { WeatherForm } from "./weather-form";
+import { SamplesForm } from "./samples-form";
+import { StockForm } from "./stock-form";
+import { HseForm } from "./hse-form";
+import { ManpowerForm } from "./manpower-form";
+import { ReportForm } from "./report-form";
+import { ProdImport, ProdRawDownload, ProdRecords } from "./data-views";
 import { SettingsView } from "./settings-view";
 import { PROJECTS } from "@/lib/opd/config.js";
 import { ROLE_LABEL, canEditMaster, canInput, isConfigured, projectAccess } from "@/lib/opd/auth-core.js";
@@ -31,22 +37,32 @@ import { cn } from "@/lib/utils";
 type Access = NonNullable<ReturnType<typeof loadAccess>>;
 type SiteRow = { site: string; configured: boolean; usable: boolean; role: string | null; forms: string[] | null };
 
-const ICONS: Record<string, React.ComponentType<{ className?: string }>> = { Truck, Timer, Route, Fuel, CloudRain, FlaskConical, Layers, ShieldAlert, Users, ClipboardList, Settings };
+const ICONS: Record<string, React.ComponentType<{ className?: string }>> = { AlertTriangle, Truck, Timer, Route, Fuel, CloudRain, FlaskConical, Layers, ShieldAlert, Users, ClipboardList, Database, Download, FileSpreadsheet, RefreshCw, Settings, Wifi, WifiOff };
 const Ico = ({ name, className }: { name: string; className?: string }) => { const C = ICONS[name] ?? Layers; return <C className={className} />; };
 
-// one entry per form (F01 to F10) plus Settings. `ready` forms exist; the others show where they sit in the build order.
-const TABS: { key: string; label: string; group: string; icon: string; ready: boolean; admin?: boolean }[] = [
-  ...FORMS.map((f: any, i: number) => ({ key: f.key, label: `${f.code} · ${L(f.en, f.id)}`, group: L("Input", "Input"), ready: ["unit", "time", "trips", "fuel", "weather"].includes(f.key), icon: ["Truck", "Timer", "Route", "Fuel", "CloudRain", "FlaskConical", "Layers", "ShieldAlert", "Users", "ClipboardList"][i] })),
-  { key: "settings", label: L("Settings", "Pengaturan"), group: L("System", "Sistem"), icon: "Settings", ready: true, admin: true },
+// Same groups as Exploration Data Entry: Input (the entry forms F01 to F09), Data, System.
+// The F10 daily foreman report is the Report tab of the Data group (it is read from the forms, nothing is typed).
+const FORM_ICON = ["Truck", "Timer", "Route", "Fuel", "CloudRain", "FlaskConical", "Layers", "ShieldAlert", "Users"];
+const TABS: { key: string; label: string; group: string; icon: string; admin?: boolean; write?: boolean }[] = [
+  ...FORMS.filter((f: any) => f.key !== "report").map((f: any, i: number) => ({ key: f.key, label: `${f.code} · ${L(f.en, f.id)}`, group: "Input", icon: FORM_ICON[i] })),
+  { key: "import", label: "Import Data", group: "Data", icon: "FileSpreadsheet", write: true },
+  { key: "report", label: L("Report", "Laporan"), group: "Data", icon: "ClipboardList" },
+  { key: "records", label: "Data Records", group: "Data", icon: "Database" },
+  { key: "raw", label: "Download RAW Data", group: "Data", icon: "Download" },
+  { key: "settings", label: L("Settings", "Pengaturan"), group: L("System", "Sistem"), icon: "Settings", admin: true },
 ];
 
 // which form a refused row came from, for the list of entries the server did not take
 const FROM: Record<string, () => string> = {
   ev_unit_shift: () => L("F01 Unit shift", "F01 Shift unit"), ev_activity: () => L("F02 Time log", "F02 Log waktu"), ev_trip: () => L("F03 Trips", "F03 Ritase"),
   ev_fuel_issue: () => L("F04 Fuel issue", "F04 Pengisian BBM"), ev_fuel_receipt: () => L("F04 Fuel receipt", "F04 Penerimaan BBM"), ev_fuel_dip: () => L("F04 Tank dip", "F04 Dip tangki"),
-  ev_rain_gauge: () => L("F05 Rain gauge", "F05 Penakar hujan"), ev_stock_survey: () => L("F07 Stockpile survey", "F07 Survey stockpile"),
+  ev_rain_gauge: () => L("F05 Rain gauge", "F05 Penakar hujan"), ev_sample: () => L("F06 Sample", "F06 Sampel"), ev_assay: () => L("F06 Lab result", "F06 Hasil lab"),
+  ev_stock_survey: () => L("F07 Stockpile survey", "F07 Survey stockpile"), ev_hse_day: () => L("F08 HSE counts", "F08 Hitungan HSE"), ev_hazard: () => L("F08 Hazard", "F08 Hazard"),
+  ev_manpower: () => L("F09 Manpower", "F09 Manpower"), ev_work_progress: () => L("F09 Works progress", "F09 Progres pekerjaan"),
 };
 const fromLabel = (tbl: string) => FROM[tbl]?.() ?? L(`Settings (${tbl})`, `Pengaturan (${tbl})`);
+
+const subOnline = (f: () => void) => { window.addEventListener("online", f); window.addEventListener("offline", f); return () => { window.removeEventListener("online", f); window.removeEventListener("offline", f); }; };
 
 function sitesFor(access: Access): SiteRow[] {
   const local = LOCAL_TEST_SITES as string[];
@@ -84,7 +100,7 @@ function Main({ access }: { access: Access }) {
   const info = useMemo(() => (row ? infoFor(row, access) : null), [row, access]);
   const [ready, setReady] = useState<string | null>(null);
   const [pending, setPending] = useState(0);
-  const tabs = useMemo(() => TABS.filter(t => !t.admin || info?.can_admin), [info]);
+  const tabs = useMemo(() => TABS.filter(t => (!t.admin || info?.can_admin) && (!t.write || info?.can_write)), [info]);
   const [tab, setTab] = useState<string>(() => { try { return localStorage.getItem("prod_last_tab") || "unit"; } catch { return "unit"; } });
   const [pal, setPal] = useState(false);
   const { toggle: toggleTheme } = useTheme();
@@ -92,6 +108,7 @@ function Main({ access }: { access: Access }) {
   useEffect(() => { let live = true; setReady(null); openProdSite(site).then(() => live && setReady(site)); return () => { live = false; }; }, [site]);
   // server sites send and pull once their local database is open; local test sites never do
   const [sync, setSync] = useState<SyncState | null>(null);
+  const online = useSyncExternalStore(subOnline, () => navigator.onLine, () => true);
   const serverMode = info?.mode === "server";
   useEffect(() => {
     if (!serverMode || ready !== site) return;
@@ -121,7 +138,7 @@ function Main({ access }: { access: Access }) {
       {!collapsed && <div className="px-2 pb-0.5 pt-2 text-[.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">{g}</div>}
       {items.map(t => (
         <button key={t.key} data-t={t.key} aria-current={t.key === tab ? "page" : undefined} onClick={() => go(t.key)} title={t.label} aria-label={t.label}
-          className={cn("nudge relative flex items-center rounded-md text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground", collapsed ? "size-10 justify-center" : "min-h-9 gap-2.5 px-2.5", t.key === tab && "bg-accent font-medium text-foreground", !t.ready && "opacity-60")}>
+          className={cn("nudge relative flex items-center rounded-md text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground", collapsed ? "size-10 justify-center" : "min-h-9 gap-2.5 px-2.5", t.key === tab && "bg-accent font-medium text-foreground")}>
           <Ico name={t.icon} className={cn("size-4 shrink-0", t.key === tab && "text-brand")} />{!collapsed && t.label}
         </button>
       ))}
@@ -130,13 +147,14 @@ function Main({ access }: { access: Access }) {
 
   if (!info) return <Shell active="production" access={access} account={account} path="/production/entry/"><Card className="mx-auto mt-8 max-w-[34rem] p-8 text-center"><h1 className="font-serif text-2xl font-medium">{L("No production site to open", "Tidak ada site produksi")}</h1><p className="text-sm text-muted-foreground">{L("Your accounts do not open a production site yet.", "Akun Anda belum bisa membuka site produksi.")}</p></Card></Shell>;
 
-  const chip = info.mode === "local"
-    ? { t: L(`local only · ${pending} saved on this device`, `lokal saja · ${pending} tersimpan di perangkat`), s: L(`local · ${pending}`, `lokal · ${pending}`) }
-    : sync?.running ? { t: L("sending…", "mengirim…"), s: L("sending…", "kirim…") }
-    : pending ? { t: L(`${pending} not sent yet`, `${pending} belum terkirim`), s: L(`${pending} unsent`, `${pending} belum kirim`) }
-    : { t: L("all sent", "semua terkirim"), s: L("sent", "terkirim") };
-  const sent = info.mode === "server" && !pending && !sync?.running;
-  const SyncIcon = info.mode === "local" ? WifiOff : sync?.running ? RefreshCw : sent ? Check : WifiOff;
+  // same states, words and colours as the Exploration chip; local test sites keep their own "local only" chip
+  const warn = "text-warning border-[var(--warning-border)] bg-[var(--warning-bg)]";
+  const chip = info.mode === "local" ? { t: L(`local only · ${pending} saved on this device`, `lokal saja · ${pending} tersimpan di perangkat`), s: L(`local · ${pending}`, `lokal · ${pending}`), c: warn, i: "WifiOff" }
+    : sync?.error ? { t: "error sync", s: "error", c: "text-danger border-[var(--danger-border)] bg-[var(--danger-bg)]", i: "AlertTriangle" }
+    : !online ? { t: L(`offline · ${pending} waiting`, `offline · ${pending} menunggu`), s: pending ? L(`${pending} waiting`, `${pending} menunggu`) : "offline", c: warn, i: "WifiOff" }
+    : sync?.running ? { t: L("sending…", "mengirim…"), s: L("sending…", "kirim…"), c: "text-info border-[var(--info-border)] bg-[var(--info-bg)]", i: "RefreshCw" }
+    : { t: `online · ${pending} pending`, s: pending ? `${pending} pending` : "online", c: "text-success border-[var(--success-border)] bg-[var(--success-bg)]", i: "Wifi" };
+  const chipKey = `${info.mode}-${online}-${!!sync?.running}-${pending}-${!!sync?.error}`;
 
   return (
     <>
@@ -159,13 +177,13 @@ function Main({ access }: { access: Access }) {
           {sites.length > 1
             ? <select id="site-switch" value={site} aria-label={L("Change site", "Ganti site")} className="mr-1 h-8 rounded-md border bg-card px-2 text-xs font-medium" onChange={e => choose(e.target.value)}>{sites.map(s => <option key={s.site} value={s.site}>{s.site}</option>)}</select>
             : <span id="site-chip" className="mr-1 inline-flex h-7 items-center gap-1.5 rounded-md bg-primary px-2.5 font-mono text-xs font-semibold text-primary-foreground"><MapPin className="size-3" aria-hidden />{info.site}</span>}
-          <button type="button" id="sync-chip" disabled={info.mode === "local" || sync?.running} onClick={() => syncNow()} title={info.mode === "server" ? L("Send now", "Kirim sekarang") : undefined}
-            className={cn("mr-1 inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium", sent ? "border-[var(--success-border)] bg-[var(--success-bg)] text-success" : "border-[var(--warning-border)] bg-[var(--warning-bg)] text-warning")}>
-            <SyncIcon className={cn("size-3", sync?.running && "animate-spin")} /><span className="sm:hidden">{chip.s}</span><span className="hidden sm:inline">{chip.t}</span></button>
+          <motion.span key={chipKey} initial={{ scale: 0.92, opacity: 0.6 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", stiffness: 500, damping: 22 }}
+            className={cn("mr-1 inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-xs font-medium", chip.c)} id="sync-chip"><Ico name={chip.i} className={cn("size-3", sync?.running && "animate-spin")} /><span className="sm:hidden">{chip.s}</span><span className="hidden sm:inline">{chip.t}</span></motion.span>
           <Button variant="ghost" size="sm" onClick={() => setPal(true)} aria-label={L("Search or run a command", "Cari atau buka perintah")} id="b-pal"><Search /><kbd className="hidden rounded border bg-muted px-1.5 font-mono text-[.6875rem] text-muted-foreground sm:inline">Ctrl K</kbd></Button>
+          {info.mode === "server" && <Button variant="ghost" size="icon" id="b-sync" disabled={sync?.running} onClick={() => syncNow()} aria-label={L("Sync now", "Sync sekarang")}><RefreshCw /></Button>}
           <Button variant="ghost" size="sm" id="b-lang" onClick={() => setLang(lang() === "en" ? "id" : "en")} aria-label={L("Switch to Indonesian", "Ganti ke bahasa Inggris")}>{lang() === "en" ? "ID" : "EN"}</Button>
         </>}>
-        <Breadcrumb className="mb-4" items={[{ label: "Home", href: "/" }, { label: "Production", href: "/production/" }, { label: L("Entry", "Input"), href: undefined }, { label: cur?.label ?? info.site }]} />
+        <Breadcrumb className="mb-4" items={[{ label: "Home", href: "/" }, { label: "Production", href: "/production/" }, { label: "Data Entry", href: undefined }, { label: cur?.label ?? info.site }]} />
         {info.mode === "local" && (
           <div className="mb-4 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-3 text-sm text-warning" id="local-strip" role="status">
             {L("Local test mode. ", "Mode uji lokal. ")}<b className="font-mono">{info.site}</b> {L("has no server project yet, so everything you enter stays on this device and is not sent anywhere.", "belum punya project server, jadi semua yang Anda isi hanya ada di perangkat ini dan tidak dikirim ke mana pun.")}
@@ -188,8 +206,15 @@ function Main({ access }: { access: Access }) {
                 : cur?.key === "trips" ? <TripForm info={info} go={go} />
                 : cur?.key === "fuel" ? <FuelForm info={info} go={go} />
                 : cur?.key === "weather" ? <WeatherForm info={info} go={go} />
-                : cur?.key === "settings" ? <SettingsView info={info} />
-                : <Planned label={cur?.label ?? ""} />}
+                : cur?.key === "samples" ? <SamplesForm info={info} go={go} />
+                : cur?.key === "stock" ? <StockForm info={info} go={go} />
+                : cur?.key === "hse" ? <HseForm info={info} go={go} />
+                : cur?.key === "manpower" ? <ManpowerForm info={info} go={go} />
+                : cur?.key === "report" ? <ReportForm info={info} go={go} />
+                : cur?.key === "import" ? <ProdImport info={info} />
+                : cur?.key === "records" ? <ProdRecords go={go} />
+                : cur?.key === "raw" ? <ProdRawDownload info={info} />
+                : <SettingsView info={info} />}
             </motion.div>
           </AnimatePresence>
         )}
@@ -200,19 +225,12 @@ function Main({ access }: { access: Access }) {
           <CommandEmpty>{L("No results.", "Tidak ada hasil.")}</CommandEmpty>
           {groups.map(([g, items]) => <CommandGroup key={g} heading={g}>{items.map(t => <CommandItem key={t.key} value={`${t.label} ${g}`} onSelect={() => go(t.key)}><Ico name={t.icon} />{t.label}{t.key === tab && <span className="ml-auto text-xs text-muted-foreground">{L("open", "dibuka")}</span>}</CommandItem>)}</CommandGroup>)}
           <CommandGroup heading={L("Actions", "Aksi")}>
+            {info.mode === "server" && <CommandItem value="sync sekarang" onSelect={() => { syncNow(); setPal(false); }}><RefreshCw />{L("Sync now", "Sync sekarang")}</CommandItem>}
             <CommandItem value="ganti tema gelap terang" onSelect={() => { toggleTheme(); setPal(false); }}><Moon />{L("Change theme", "Ganti tema")}</CommandItem>
             <CommandItem value="keluar logout" onSelect={() => { setPal(false); logout(); }}><LogOut />{L("Sign out", "Keluar")}</CommandItem>
           </CommandGroup>
         </CommandList>
       </CommandDialog>
     </>
-  );
-}
-
-function Planned({ label }: { label: string }) {
-  return (
-    <Card>
-      <CardHeader><CardTitle>{label}</CardTitle><CardDescription>{L("This form is next in the build order. Its tables and rules are in the design; the screen is not built yet.", "Form ini berikutnya dalam urutan pembuatan. Tabel dan aturannya sudah ada di desain; layarnya belum dibuat.")}</CardDescription></CardHeader>
-    </Card>
   );
 }

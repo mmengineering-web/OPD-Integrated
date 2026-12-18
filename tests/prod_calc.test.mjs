@@ -170,4 +170,52 @@ assert.equal(C.planDay(spo, wk).ewh_plan, 16.5);
 assert.equal(C.planDay(spo, { ...wk, dow: 5 }).ewh_plan, 15.5, 'Friday prayer applies on Fridays only');
 assert.equal(C.planDay(spo, { ...wk, dow: 5 }).total_delay_plan, 7.5);
 assert.equal(C.planDay(spo, { ...wk, day_off: true }).mohh, 0);
+// F06: assay warnings and samples waiting for an assay (WA)
+assert.deepEqual(C.assayWarnings({ ni_pct: 4.2, moisture_pct: 30 }), ['ni_high']);
+assert.deepEqual(C.assayWarnings({ ni_pct: 1.5, moisture_pct: 12 }), ['moisture_range']);
+assert.deepEqual(C.assayWarnings({ ni_pct: null, moisture_pct: null }), [], 'empty means not measured, never a warning');
+{
+  const smp = [{ id: 's1', work_date: '2026-12-10' }, { id: 's2', work_date: '2026-12-15' }, { id: 's3', work_date: '2026-12-16' }, { id: 's4', work_date: '2026-12-01', is_deleted: true }];
+  const wa = C.waitingAssay(smp, [{ sample_id: 's3' }], '2026-12-16', 3);
+  assert.deepEqual(wa.map((x) => [x.id, x.days, x.late]), [['s1', 6, true], ['s2', 1, false]]);
+}
+
+// F07: survey state per stockpile and class; WS = tonnes moved in after the last survey
+{
+  const isSp = (c) => c === 'SP1';
+  const trips = [
+    { work_date: '2026-12-10', dest_location: 'SP1', source_location: 'PIT', grade_class: 'MGO', trips: 10, factor_used: 20 },
+    { work_date: '2026-12-12', dest_location: 'SP1', source_location: 'PIT', grade_class: 'MGO', trips: 5, factor_used: 20 },
+  ];
+  const open = [{ stockpile_code: 'SP1', grade_class: 'MGO', as_of_date: '2026-12-01', tonnes: 1000 }];
+  const book = C.stockBook(open, trips, isSp);
+  const st = C.surveyState(book, [{ work_date: '2026-12-11', stockpile_code: 'SP1', grade_class: 'MGO', survey_t: 1300 }], open, 0.05);
+  assert.equal(st.length, 1);
+  assert.equal(st[0].book_t, 1300, 'book now = 1000 + 200 + 100');
+  assert.equal(st[0].last_survey.book_closing_t, 1200, 'survey compared with the book of its own date');
+  assert.equal(st[0].last_survey.flag, 'WARN', '1300 against 1200 is 8.3 percent');
+  assert.equal(st[0].ws_t, 100, 'only the 12 Dec move came after the survey');
+  const none = C.surveyState(book, [], open);
+  assert.equal(none[0].last_survey, null);
+  assert.equal(none[0].ws_t, 300, 'never surveyed: everything moved in waits for a survey');
+}
+
+// F10: drafts of a date and shift; a unit with an hour meter and no readings is held back (K4)
+{
+  const data = {
+    ev_unit_shift: [
+      { id: 'u1', work_date: '2026-12-16', shift_code: 'DAY', asset_code: 'DT-01', hm_start: 100, hm_end: 110, status: 'draft' },
+      { id: 'u2', work_date: '2026-12-16', shift_code: 'DAY', asset_code: 'DT-02', hm_start: null, hm_end: null, status: 'draft' },
+      { id: 'u3', work_date: '2026-12-16', shift_code: 'DAY', asset_code: 'LV-01', status: 'draft' },
+      { id: 'u4', work_date: '2026-12-16', shift_code: 'NIGHT', asset_code: 'DT-01', hm_start: 1, hm_end: 2, status: 'draft' },
+      { id: 'u5', work_date: '2026-12-16', shift_code: 'DAY', asset_code: 'DT-03', hm_start: 1, hm_end: 2, status: 'submitted' },
+    ],
+    ev_fuel_dip: [{ id: 'd1', work_date: '2026-12-16', status: 'draft' }, { id: 'd2', work_date: '2026-12-15', status: 'draft' }],
+    ev_hazard: [{ id: 'h1', work_date: '2026-12-16', shift_code: 'DAY', status: 'draft', is_deleted: true }],
+  };
+  const assets = [{ asset_code: 'DT-01' }, { asset_code: 'DT-02', has_hour_meter: true }, { asset_code: 'LV-01', has_hour_meter: false }];
+  const { ready, held } = C.dayDrafts(data, '2026-12-16', 'DAY', assets);
+  assert.deepEqual(ready.map((x) => x.rec.id).sort(), ['d1', 'u1', 'u3']);
+  assert.deepEqual(held.map((x) => [x.rec.id, x.why]), [['u2', 'hour_meter']]);
+}
 console.log('prod_calc: all passed');

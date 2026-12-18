@@ -3,18 +3,21 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { payload, byDepth, push, pull } from '../src/lib/prod/sync.js';
 
-const PK = { pd_location: 'location_code', pd_setting: 'key', pd_plan: ['contractor_code', 'work_date', 'kind', 'pit_code'], pd_foreman: 'id',
+const PK = { pd_location: 'location_code', pd_setting: 'key', pd_list_item: ['list_key', 'code'], pd_plan: ['contractor_code', 'work_date', 'kind', 'pit_code'], pd_foreman: 'id',
   ev_unit_shift: 'id', ev_activity: 'id', ev_trip: 'id', ev_fuel_issue: 'id' };
 const MASTER = ['pd_list_item', 'pd_setting', 'pd_activity_code', 'pd_location', 'pd_asset', 'pd_foreman', 'pd_operator', 'pd_fuel_tank',
   'pd_stockpile_open', 'pd_truck_factor', 'pd_spo', 'pd_spo_delay', 'pd_calendar', 'pd_plan'];
-const ALL = [...MASTER, 'ev_unit_shift', 'ev_activity', 'ev_trip', 'ev_fuel_receipt', 'ev_fuel_dip', 'ev_fuel_issue', 'ev_stock_survey', 'ev_rain_gauge'];
+const ALL = [...MASTER, 'ev_unit_shift', 'ev_activity', 'ev_trip', 'ev_fuel_receipt', 'ev_fuel_dip', 'ev_fuel_issue', 'ev_stock_survey', 'ev_rain_gauge',
+  'ev_sample', 'ev_assay', 'ev_hse_day', 'ev_hazard', 'ev_manpower', 'ev_work_progress'];
 const pkOf = (tbl, r) => [PK[tbl] || 'id'].flat().map((k) => r[k] ?? '').join('|');
 
 function fakeDb() {
   const db = {};
   for (const t of ALL) {
     const m = new Map();
-    db[t] = { m, get: async (k) => m.get(k), put: async (r) => { m.set(pkOf(t, r), r); }, bulkPut: async (rs) => rs.forEach((r) => m.set(pkOf(t, r), r)),
+    // like Dexie: a table with a multi-column key is read with an array key; a joined string finds nothing
+    const get = async (k) => (Array.isArray(PK[t]) ? (Array.isArray(k) ? m.get(k.join('|')) : undefined) : m.get(k));
+    db[t] = { m, get, put: async (r) => { m.set(pkOf(t, r), r); }, bulkPut: async (rs) => rs.forEach((r) => m.set(pkOf(t, r), r)),
       toArray: async () => [...m.values()], clear: async () => m.clear() };
   }
   const ob = new Map(); let seq = 0;
@@ -57,6 +60,17 @@ test('payload: server columns only, plan pit never null', () => {
   const p = payload('ev_trip', { id: 'x', trips: 3, qty: 60, factor_used: 20, submitted_by: 'u', updated_at: 't', helper: 1 });
   assert.deepEqual(Object.keys(p).sort(), ['factor_used', 'id', 'trips']);
   assert.equal(payload('pd_plan', { contractor_code: 'C1', work_date: '2026-12-01', kind: 'ob', pit_code: null, plan_value: 5 }).pit_code, '');
+});
+
+test('push: a settings row with a multi-column key (a contractor) is sent, not dropped', async () => {
+  const D = fakeDb(), c = fakeClient();
+  D.save('pd_list_item', { list_key: 'contractor', code: 'K1', label: 'Kontraktor Satu', is_active: true });
+  const r = await push(D, c);
+  assert.deepEqual(r, { sent: 1, failed: 0 });
+  const up = c.calls.find((x) => x.tbl === 'pd_list_item');
+  assert.equal(up?.rows[0].code, 'K1', 'the contractor reached the server');
+  assert.equal(D.db.outbox.m.size, 0);
+  assert.equal(D.db.pd_list_item.m.size, 1, 'the row stays on the device');
 });
 
 test('byDepth: a pit goes before its block, the block before its bench', () => {
@@ -150,4 +164,26 @@ test('pull: settings replace the local copy except rows waiting; recent entries 
   assert.equal(D.db.ev_trip.m.get('tw').trips, 9, 'a row waiting to be sent is not overwritten');
   assert.equal(D.db.ev_trip.m.get('tn').is_deleted, true, 'a deletion on another device arrives');
   assert.equal(r.master, 2);
+});
+
+test('push: F06 to F09 rows go after the unit shifts, a sample before its assay, local helpers never sent', async () => {
+  const D = fakeDb(), c = fakeClient();
+  D.save('ev_assay', { id: 'as1', sample_id: 'sm1', work_date: '2026-12-16', ni_pct: 1.5, status: 'draft', label: 'x' });
+  D.save('ev_work_progress', { id: 'w1', work_date: '2026-12-16', location_code: 'RD', work_item: 'Road', category: 'ROAD', progress_pct: 40, status: 'draft' });
+  D.save('ev_hazard', { id: 'h1', work_date: '2026-12-16', shift_code: 'DAY', location_code: 'RD', category: 'ROAD', risk_level: 'low', description: 'd', action: 'a', owner: 'o', due_date: '2026-12-20', repair_status: 'open', status: 'draft' });
+  D.save('ev_sample', { id: 'sm1', work_date: '2026-12-16', shift_code: 'DAY', sample_no: 'GC-1', sample_type: 'GC', location_code: 'B1', increments: 10, status: 'draft' });
+  D.save('ev_unit_shift', shift('s1'));
+  const r = await push(D, c);
+  assert.deepEqual(r, { sent: 5, failed: 0 });
+  const order = c.calls.map((x) => x.tbl ?? x.fn);
+  assert.deepEqual(order, ['pd_push_shift', 'ev_sample', 'ev_assay', 'ev_hazard', 'ev_work_progress']);
+  assert.equal('label' in c.calls[2].rows[0], false);
+});
+
+test('pull: F06 to F09 entries of the last days come down', async () => {
+  const D = fakeDb();
+  const server = { ev_sample: [{ id: 'sm1', work_date: '2026-12-15' }, { id: 'old', work_date: '2026-10-01' }], ev_hse_day: [{ id: 'hd1', work_date: '2026-12-16' }] };
+  await pull(D, fakeClient({ server }), { today: new Date('2026-12-17T00:00:00Z') });
+  assert.deepEqual([...D.db.ev_sample.m.keys()], ['sm1']);
+  assert.deepEqual([...D.db.ev_hse_day.m.keys()], ['hd1']);
 });
