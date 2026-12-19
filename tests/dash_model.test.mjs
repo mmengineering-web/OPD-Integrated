@@ -1,7 +1,7 @@
 // Dashboard model tests. Run: node tests/dash_model.test.mjs
 import assert from "node:assert/strict";
 import { buildDash, rangeFor, dayList, addDays, daysBetween, explorerColumns, explorerSeries } from "../src/lib/opd/dash-model.js";
-import { demoAll } from "../src/lib/opd/dash-demo.js";
+import { demoAll } from "./dash_demo.mjs";
 
 let n = 0; const t = (name, f) => { f(); n++; console.log("PASS " + name); };
 

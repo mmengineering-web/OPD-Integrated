@@ -1,7 +1,7 @@
 # OPD Handbook: everything built so far, and what to do when a new site arrives
 
 Owner: Gera. Version 4.5.0. Last updated: 25 Nov 2026. UI rules: `docs/UX_RULES.md`.
-Live app: https://technicalproductionportal.vercel.app (final address, decided 24 Nov 2026; `opd-integrated.vercel.app` is the former test address, do not give it to crews). Repo: `mmengineering-web/OPD-Integrated`.
+Live app: https://technicalproduction.vercel.app (permanent address, confirmed 19 Dec 2026; do not give crews the former addresses `technicalproductionportal.vercel.app`, which no longer works, and `opd-integrated.vercel.app`). Repo: `mmengineering-web/OPD-Integrated`.
 
 > **No secrets in this file or in the repo.** Only Supabase publishable (anon) keys are in the code. A service-role key exists only as an auto-injected secret inside each Edge Function. Passwords are never stored.
 
