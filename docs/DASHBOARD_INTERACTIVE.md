@@ -27,7 +27,7 @@ Location: Production > Dashboard > **Interactive** tab (default). The Looker Stu
 - Lab ID / FD / AD families are shown as loaded, meaning not interpreted.
 
 ## Files
-`etl_08_dashboard.sql`, `etl-client.js` (dashData, dashAll), `dash-model.js`, `dash-demo.js` (tests only), `dash/charts.tsx`, `dash/pdca-dashboard.tsx`, `dashboard-view.tsx`, tests `dash_model.test.mjs`, `etl_dash_test.sql`.
+`etl_08_dashboard.sql`, `etl-client.js` (dashData, dashAll), `dash-model.js`, `tests/dash_demo.mjs` (test data), `dash/charts.tsx`, `dash/pdca-dashboard.tsx`, `dashboard-view.tsx`, tests `dash_model.test.mjs`, `etl_dash_test.sql`.
 
 ## Reports by table (4.9)
 A second row of tabs, **By table**, one report per RAW table (13): Mining, Shipment, Working hours, Equipment, Availability, Hauling, Ore stock, Safety, Fuel, Manpower, Lab, Exploration, Geological map.

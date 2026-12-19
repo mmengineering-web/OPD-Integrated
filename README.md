@@ -269,7 +269,7 @@ Rules:
 - `--chart-2` stays amber because dashboards use it as the "warn" series. `--accent-brand` stays orange (active nav marks).
 - No violet. No hover tilt. Hero entrance uses the `.enter` class once on load. `prefers-reduced-motion` is respected.
 - Headings in Newsreader, body in Geist. Tokens live in `src/app/globals.css` (light and dark) and map through `@theme inline`.
-- Components in `src/components/ui/` are hand-written in the shadcn style (button, card, command, input, label). `npx shadcn add` still works.
+- Components in `src/components/ui/` are hand-written in the shadcn style (button, card, command, input). `npx shadcn add` still works.
 
 ---
 
@@ -293,7 +293,7 @@ OPD/
 │   ├─ app/                     routes: page.tsx (/), login, portal, explo, layout, globals.css
 │   ├─ components/
 │   │   ├─ opd/                 landing, opd-login, portal-home, breadcrumb
-│   │   ├─ ui/                  button, card, command, input, label
+│   │   ├─ ui/                  button, card, command, input
 │   │   └─ *.tsx                Exploration app: app-shell, forms, dashboard, qc, map, 3D, admin...
 │   ├─ fonts/                   Geist, Geist Mono, Newsreader (+ OFL license)
 │   └─ lib/

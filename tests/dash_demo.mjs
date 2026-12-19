@@ -1,5 +1,5 @@
 // Synthetic etl_dash_data results for tests and visual checks. Never imported by the app pages.
-import { addDays, dayList } from "./dash-model.js";
+import { addDays, dayList } from "../src/lib/opd/dash-model.js";
 
 const rnd = (seed) => { let s = seed; return () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296); };
 

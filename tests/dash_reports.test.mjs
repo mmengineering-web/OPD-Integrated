@@ -1,5 +1,5 @@
 import test from "node:test"; import assert from "node:assert/strict";
-import { demoAll } from "../src/lib/opd/dash-demo.js";
+import { demoAll } from "./dash_demo.mjs";
 import { buildReports, linreg } from "../src/lib/opd/dash-reports.js";
 const range = { from: "2026-10-26", to: "2026-11-24" };
 const raw = demoAll(range.from, range.to, "2026-11-24");
