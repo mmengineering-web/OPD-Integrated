@@ -2,6 +2,5 @@ out-test
 node_modules
 .next
 tests
-docs
 supabase
 scripts/etl

@@ -97,3 +97,5 @@ desktop.ini
 /CLAUDE.md
 # reference files (contracts, SOPs, spreadsheets): local only
 /OPD Supporting Files/
+# internal guides live in "OPD Documentation/docs/": never in the public repo
+/docs/

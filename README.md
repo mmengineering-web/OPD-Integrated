@@ -278,7 +278,6 @@ Rules:
 ```
 OPD/
 ├─ README.md                    this file
-├─ docs/                        handbook, context, upload module, Phase 4 design, cutover, phone tests, UX rules
 ├─ supabase/
 │   ├─ sql/                     op_profile.sql, etl_01 to etl_06, prod_01 to prod_07 (run per site project, in order)
 │   └─ functions/op-admin-users Edge Function (user administration)
@@ -411,14 +410,4 @@ Vercel redeploys on each push.
 
 ## 18. Further documents
 
-| File | Content |
-|---|---|
-| `docs/OPD_HANDBOOK.md` | One-page memory: projects, roles, setup per project, new-site checklist, troubleshooting |
-| `docs/OPD_CONTEXT.md` | Concept, decisions and memory |
-| `docs/OPD_UPLOAD_MODULE.md` | Upload module: operator guide, architecture, test mode, go-live |
-| `docs/PHASE4_EXCEL_FREE_DESIGN.md` | Phase 4 design and per-step status |
-| `docs/GO_LIVE_RUNBOOK.md` | Compare week, go-live and rollback per site (step 4.5) |
-| `docs/SUPERADMIN_SETUP.md` | User administration setup per project |
-| `docs/UX_RULES.md` | UI rules |
-| `docs/CUTOVER.md` | Domain swap, rollback, retirement runbook |
-| `docs/PHONE_TESTS.md` | Phone test checklist and result table |
+The guides named `docs/...` in this README and in code comments (handbook, upload module, UX rules, runbooks) are internal and are kept outside this public repository by the owner.
