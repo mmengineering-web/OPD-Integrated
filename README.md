@@ -2,7 +2,7 @@
 
 One installable web app (PWA) for a mining company: **one login** for production, exploration and head-office data across sites, with an offline-first Exploration data-entry app built in.
 
-- Live: https://technicalproductionportal.vercel.app
+- Live: https://technicalproduction.vercel.app
 - Repo: https://github.com/mmengineering-web/OPD-Integrated
 - Owner: Gera. Portfolio project (non-commercial), but built to be fully functional.
 - Version: **4.5.0** (Phase 4, step 4.5; Python reader `public/etl/manifest.json` 4.4-6, unchanged). Last updated: 25 Nov 2026
