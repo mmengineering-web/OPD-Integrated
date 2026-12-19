@@ -56,7 +56,7 @@ export function UnitForm({ info, go }: { info: PInfo; go: (tab: string) => void 
   useEffect(() => {
     if (isEdit || !f.asset_code) return;
     const prev = shifts.filter((x: any) => x.asset_code === f.asset_code && x.hm_end != null).sort((a: any, b: any) => (a.shift_end < b.shift_end ? 1 : -1))[0];
-    if (prev) setF(p => ({ ...p, hm_start: String(prev.hm_end) }));
+    setF(p => ({ ...p, hm_start: prev ? String(prev.hm_end) : "" }));   // no reading yet: clear the value of the unit picked before
   }, [f.asset_code]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = (r: any) => {

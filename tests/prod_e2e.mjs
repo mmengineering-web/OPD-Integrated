@@ -116,6 +116,10 @@ await page.selectOption("select[name=shift_code]", "DAY"); await page.selectOpti
 await page.selectOption("select[name=foreman_id]", { label: "Budi" }); await page.selectOption("select[name=asset_code]", "DT-01"); await page.click("#b-save");
 await page.waitForSelector("#msgs");
 ok(/already has a record/.test(await page.textContent("#msgs")), "second record for the same unit, date and shift is refused");
+await page.waitForTimeout(300);
+ok(await page.inputValue("input[name=hm_start]") === "109.5", "hour meter start comes from the unit's last reading (109.5)");
+await page.selectOption("select[name=asset_code]", "DT-02"); await page.waitForTimeout(300);
+ok(await page.inputValue("input[name=hm_start]") === "", "switching to a unit without readings clears the hour meter start");
 
 // ---- F03 trips (one row per trip)
 await page.locator('[data-t="trips"]').first().click(); await page.waitForSelector("#f-trip");
